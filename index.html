@@ -204,6 +204,15 @@ body.routed:not(.editing) .sw-wrap{display:none}
 .dots b{width:11px;height:11px;border-radius:50%;background:var(--d);box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
 .dots b.o{background:var(--d) linear-gradient(#fff,#fff) center/6px 2px no-repeat}
 .dots i{font:700 10px/11px 'JetBrains Mono',monospace;color:var(--muted);font-style:normal}
+#fMall svg{width:16px;height:16px}
+.bag{position:absolute;left:-9px;top:-9px;width:20px;height:20px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f172a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 7h12l1 13H5z'/%3E%3Cpath d='M9 10V6a3 3 0 0 1 6 0v4'/%3E%3C/svg%3E") center/12px no-repeat;border:2px solid #0f172a;z-index:2}
+.mallm{width:30px;height:30px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f172a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 7h12l1 13H5z'/%3E%3Cpath d='M9 10V6a3 3 0 0 1 6 0v4'/%3E%3C/svg%3E") center/17px no-repeat;border:3px solid #0f172a;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.leaflet-tooltip.mt{background:var(--panel-solid);color:var(--text);border:1px solid var(--line);border-radius:8px;font:600 12px Inter,sans-serif;box-shadow:var(--shadow);padding:3px 8px;max-width:160px;white-space:normal}
+.leaflet-tooltip.mt::before{display:none}
+.mall-row{display:flex;justify-content:space-between;gap:10px;min-height:40px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.mall-row b{font:600 13px 'JetBrains Mono',monospace;white-space:nowrap}
+.rp-chk{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;font-size:14px;color:var(--text)}
+.rp-chk input{width:22px;height:22px;accent-color:var(--accent)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -228,6 +237,7 @@ body.routed:not(.editing) .sw-wrap{display:none}
     <span class="sep"></span>
     <button class="chip glass sw" id="fFree" aria-pressed="false">Free now</button>
     <button class="chip glass sw" id="f150" aria-pressed="false">≥ 150 kW</button>
+    <button class="chip glass sw" id="fMall" aria-pressed="false">Near a mall</button>
   </div>
 </div>
 
@@ -245,6 +255,7 @@ body.routed:not(.editing) .sw-wrap{display:none}
       <label>Charge up to (%)<input id="cTo" type="number" inputmode="numeric" min="50" max="100" step="5"></label>
       <label>Max charge rate (kW)<input id="cMax" type="number" inputmode="numeric" min="30" max="400" step="10"></label>
     </div></details>
+    <label class="rp-chk"><input type="checkbox" id="rpMall"> Prefer stops near a shopping centre (≤ 500 m)</label>
     <div class="rp-row"><label for="rpW">Stations within</label><select id="rpW"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option></select><button class="btn" id="rpGo" type="button">Plan route</button></div>
   </div>
   <div id="rpSum" hidden></div>
@@ -282,7 +293,9 @@ const PRICE={
 const OPN={i:'IONITY',e:'Electra',a:'Atlante',c:'IECharge'}, OPC={i:'#38bdf8',e:'#c084fc',a:'#f472b6',c:'#a3e635'}, OPV={i:'var(--ionity)',e:'var(--electra)',a:'var(--atlante)',c:'var(--iecharge)'};
 const CONN={C:'CCS',H:'CHAdeMO','2':'Type 2',E:'Domestic'};
 const $=s=>document.querySelector(s);
-const state={stations:[],live:new Map(),ops:{i:true,e:true,a:true,c:true},free:false,p150:false,sel:null,last:null,loading:false,markers:new Map(),dots:false};
+const state={stations:[],live:new Map(),ops:{i:true,e:true,a:true,c:true},free:false,p150:false,sel:null,last:null,loading:false,markers:new Map(),dots:false,malls:[],mallF:false,showMalls:false};
+try{state.showMalls=localStorage.getItem('fcMalls')==='1';}catch(e){}
+const MALL_R=500; const mallLayer=L.layerGroup();
 
 // ---------- map
 function applyTheme(t,save){document.documentElement.dataset.theme=t; const m=document.querySelector('meta[name=theme-color]'); if(m)m.content=t==='light'?'#eef2f7':'#0b1220'; $('#themeBtn').setAttribute('aria-label',t==='light'?'Switch to dark theme':'Switch to light theme'); if(save){try{localStorage.setItem('fcTheme',t);}catch(e){}}}
@@ -298,7 +311,7 @@ const cluster=L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:5
     const sz=n>200?64:n>40?56:48;
     return L.divIcon({className:'',iconSize:[sz,sz],html:`<div class="cl" style="width:${sz}px;height:${sz}px;--f:${p1}%;--b:${p2}%;--o:${p3}%"><div><span>${f}<small>free</small></span></div></div>`});
   }});
-map.addLayer(cluster);
+map.addLayer(cluster); mallLayer.addTo(map);
 
 // ---------- data
 function tally(s){
@@ -315,12 +328,13 @@ function dotsHTML(s){
 }
 function mkIcon(s,t,sel){
   const c=cls(t), lab=t.f?t.f:(t.b?'0':'–');
-  return L.divIcon({className:sel?'sel':'',iconSize:[38,38],iconAnchor:[19,38],html:`<div class="pin s-${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}" style="--oc:${OPC[s.o]}"><span>${lab}</span><i></i></div>${state.dots?dotsHTML(s):''}`});
+  return L.divIcon({className:sel?'sel':'',iconSize:[38,38],iconAnchor:[19,38],html:`<div class="pin s-${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}" style="--oc:${OPC[s.o]}"><span>${lab}</span><i></i></div>${state.mallF&&s._md<=MALL_R?'<u class="bag"></u>':''}${state.dots?dotsHTML(s):''}`});
 }
 
 function visible(s){
   if(state.route&&!state.route.hit.has(s.i))return false;
   if(!state.ops[s.o])return false;
+  if(state.mallF && !(s._md<=MALL_R))return false;
   if(state.p150 && !s.p.some(p=>p[1]>=150))return false;
   if(state.free && !tally(s).f)return false;
   return true;
@@ -389,6 +403,21 @@ function updateStatus(){
 const sheet=$('#sheet'); sheet.inert=true;
 const PS={f:['free','Free'],b:['busy','In use'],o:['out','Out of order'],u:['unk','Unknown']};
 function plugStatus(id){const v=state.live.get(id); const k=v?v.k:'u'; return {c:PS[k][0],t:PS[k][1],ts:v?v.ts:null};}
+function mDist(lat1,lon1,lat2,lon2){const x=(lon2-lon1)*Math.cos((lat1+lat2)*Math.PI/360), y=lat2-lat1; return Math.hypot(x,y)*111190;}
+function nearMalls(s,maxM,n){const r=[]; for(const m of state.malls){if(Math.abs(m[1]-s.y)>maxM/111000||Math.abs(m[2]-s.x)>maxM/70000)continue; const d=mDist(s.y,s.x,m[1],m[2]); if(d<=maxM)r.push({n:m[0]||'Shopping centre',y:m[1],x:m[2],d});} return r.sort((a,b)=>a.d-b.d).slice(0,n);}
+function fmtM(d){return d<1000?Math.round(d/10)*10+' m':(d/1000).toFixed(1)+' km';}
+function mallBlock(s){
+  if(!state.malls.length)return '';
+  const l=nearMalls(s,3000,3);
+  const rows=l.length?l.map(m=>`<div class="mall-row"><span>${esc(m.n)}</span><b>${fmtM(m.d)}</b></div>`).join(''):'<p class="note" style="margin:0 0 6px">No shopping centre within 3 km.</p>';
+  return `<h3>Shopping centres nearby</h3>${rows}<button class="btn ghost" id="mallTgl" type="button" style="width:100%;margin:8px 0 14px" aria-pressed="${state.showMalls}">${state.showMalls?'Hide shopping centres on map':'Show shopping centres on map'}</button>`;
+}
+function drawMalls(s,fit){
+  mallLayer.clearLayers(); if(!state.showMalls||!s)return;
+  const l=nearMalls(s,3000,3); const pts=[[s.y,s.x]];
+  for(const m of l){L.marker([m.y,m.x],{icon:L.divIcon({className:'',html:'<div class="mallm"></div>',iconSize:[30,30]}),title:m.n,zIndexOffset:300,keyboard:false}).bindTooltip(m.n,{permanent:true,direction:'top',offset:[0,-16],className:'mt'}).addTo(mallLayer); pts.push([m.y,m.x]);}
+  if(fit&&pts.length>1){const mob=innerWidth<700; map.fitBounds(L.latLngBounds(pts),{maxZoom:16,paddingTopLeft:mob?[30,90]:[440,60],paddingBottomRight:[30,mob?Math.round(innerHeight*.5):40]});}
+}
 function fillSheet(s,keepScroll){
   const t=tally(s); const sc=$('#shBody').scrollTop;
   const b=$('#shB'); b.textContent=OPN[s.o]; b.style.setProperty('--oc',OPV[s.o]);
@@ -405,17 +434,19 @@ function fillSheet(s,keepScroll){
     <div class="tiles"><div class="tile f"><b>${t.f}</b><span>Free</span></div><div class="tile b"><b>${t.b}</b><span>In use</span></div><div class="tile o"><b>${t.o}</b><span>Out of order</span></div></div>
     <div class="meta"><div class="m"><small>Price</small>${price}</div><div class="m"><small>Max power</small><b>${maxP} kW</b></div><div class="m"><small>Hours</small><b>${esc(s.h||'—')}</b></div>${t.u?`<div class="m"><small>Status unknown</small><b>${t.u} plugs</b></div>`:''}</div>
     <a class="go" href="https://www.google.com/maps/dir/?api=1&destination=${s.y},${s.x}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Navigate</a>
+    ${mallBlock(s)}
     <h3>${s.p.length} plugs · last update</h3>${rows}
     <p class="note">Status comes from the national open-data feed; each operator pushes updates at its own pace, so check the age on the right. ${s.$==null?'Price: this operator does not publish tariffs in the open data, so the figure is indicative (press reports, mid-2026). ':'Price is the ad-hoc tariff declared in open data. '}${pi.n}</p>`;
   if(keepScroll)$('#shBody').scrollTop=sc;
+  const mt=$('#mallTgl'); if(mt)mt.onclick=()=>{state.showMalls=!state.showMalls; try{localStorage.setItem('fcMalls',state.showMalls?'1':'0');}catch(e){} fillSheet(s,true); drawMalls(s,state.showMalls);};
 }
 function openSheet(s){
-  const prev=state.sel; state.sel=s.i; fillSheet(s); $('#rp').classList.add('away'); sheet.inert=false; sheet.classList.add('open'); sheet.setAttribute('aria-hidden','false'); $('#shX').focus({preventScroll:true});
+  const prev=state.sel; state.sel=s.i; fillSheet(s); drawMalls(s,false); $('#rp').classList.add('away'); sheet.inert=false; sheet.classList.add('open'); sheet.setAttribute('aria-hidden','false'); $('#shX').focus({preventScroll:true});
   for(const id of [prev,s.i]){const m=state.markers.get(id); if(m&&m._s)m.setIcon(mkIcon(state.stations.find(x=>x.i===id),m._s,id===s.i));}
   const narrow=innerWidth<700; const pt=map.project([s.y,s.x],Math.max(map.getZoom(),16));
   map.setView(map.unproject(narrow?pt.add([0,innerHeight*.22]):pt.subtract([200,0]),Math.max(map.getZoom(),16)),Math.max(map.getZoom(),16),{animate:true});
 }
-function closeSheet(){
+function closeSheet(){ mallLayer.clearLayers();
   const prev=state.sel; state.sel=null; sheet.classList.remove('open'); sheet.setAttribute('aria-hidden','true'); sheet.inert=true; $('#rp').classList.remove('away');
   const m=state.markers.get(prev); if(m&&m._s)m.setIcon(mkIcon(state.stations.find(x=>x.i===prev),m._s,false));
 }
@@ -428,6 +459,7 @@ sheet.addEventListener('touchend',e=>{if(sy!=null&&e.changedTouches[0].clientY-s
 document.querySelectorAll('.chip[data-op]').forEach(b=>b.onclick=()=>{const k=b.dataset.op; state.ops[k]=!state.ops[k]; b.setAttribute('aria-pressed',state.ops[k]); render();});
 $('#fFree').onclick=e=>{state.free=!state.free; e.currentTarget.setAttribute('aria-pressed',state.free); render();};
 $('#f150').onclick=e=>{state.p150=!state.p150; e.currentTarget.setAttribute('aria-pressed',state.p150); render();};
+$('#fMall').onclick=e=>{state.mallF=!state.mallF; e.currentTarget.setAttribute('aria-pressed',state.mallF); render();};
 $('#refresh').onclick=()=>refresh(true);
 
 // ---------- toast
@@ -467,7 +499,7 @@ for(const k in CF)$(CF[k]).addEventListener('input',()=>{const v=parseFloat($(CF
   const lim={bat:[10,250],cons:[8,45],start:[5,100],res:[0,40],to:[50,100],max:[30,400]}[k]; car[k]=Math.min(lim[1],Math.max(lim[0],v));
   if(car.to<=car.res+5)car.to=Math.min(100,car.res+10); try{localStorage.setItem('fcCar',JSON.stringify(car));}catch(e){}
   const r=carRange(car.start); $('#carSum').textContent=`My car · ${car.bat} kWh · ${car.cons} kWh/100 km · range ≈ ${Math.round(r)} km`; if(state.route)routeList();});
-carUI();
+carUI(); $('#rpMall').addEventListener('change',()=>{if(state.route)routeList();});
 function pointAt(R,km){const c=R.cum; if(km<=0)return R.g[0]; for(let i=1;i<c.length;i++){if(c[i]>=km){const t=(km-c[i-1])/((c[i]-c[i-1])||1); return [R.g[i-1][0]+t*(R.g[i][0]-R.g[i-1][0]),R.g[i-1][1]+t*(R.g[i][1]-R.g[i-1][1])];}} return R.g[R.g.length-1];}
 function chargeMin(from,to,P){ // simple taper curve: share of peak power by battery band
   let t=0; for(const [a,b,f] of [[0,50,1],[50,70,.75],[70,80,.5],[80,90,.3],[90,100,.15]]){const lo=Math.max(from,a),hi=Math.min(to,b); if(hi>lo)t+=car.bat*(hi-lo)/100/(P*f)*60;} return t;}
@@ -481,7 +513,9 @@ function computeStops(R,items){
     if(pos+range>=R.total){return {stops,range0,end:soc-(R.total-pos+used)/kmPerPct,fail:null,cmin:stops.reduce((a,x)=>a+x.min,0)};}
     const cand=el.filter(x=>x.al>pos+1&&x.al+x.d<=pos+range);
     if(!cand.length){fail=[pos,pos+range];break;}
-    const far=cand[cand.length-1]; const good=cand.filter(x=>x.ok); const pick=good.length&&good[good.length-1].al>=pos+range*0.6?good[good.length-1]:far;
+    let far=cand[cand.length-1], pool=cand;
+    if($('#rpMall').checked){const mc=cand.filter(x=>x.s._md<=MALL_R); if(mc.length&&mc[mc.length-1].al>=pos+range*0.4)pool=mc;}
+    far=pool[pool.length-1]; const good=pool.filter(x=>x.ok); const pick=good.length&&good[good.length-1].al>=pos+range*0.6?good[good.length-1]:far;
     const arr=soc-(pick.al+pick.d-pos+used)/kmPerPct;
     const mp=Math.max(...pick.s.p.map(p=>p[1])); const P=Math.min(car.max,mp*0.9); stops.push({s:pick.s,al:pick.al,arr,to:car.to,min:chargeMin(Math.max(0,arr),car.to,P),P});
     used=pick.d; pos=pick.al; soc=car.to; range=carRange(car.to)-pick.d; if(range<=0){fail=[pos,pos];break;}
@@ -588,7 +622,7 @@ function routeList(){
   for(const s of items){
     const t=s._t||tally(s), c=cls(t), h=R.hit.get(s.i);
     const b=document.createElement('button'); b.type='button'; b.className='rp-item'+(stopOf.has(s.i)?' isstop':''); const so=stopOf.get(s.i);
-    b.innerHTML=`<span class="km">km ${Math.round(h.al)}</span><span class="nm"><span class="op" style="--oc:${OPC[s.o]}"></span>${esc(s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n)}<small>${OPN[s.o]} · ${Math.max(...s.p.map(p=>p[1]))} kW · ${s.$!=null?'€'+s.$.toFixed(2):PRICE[s.o].r}/kWh · ${h.d<0.5?'on route':'+'+h.d.toFixed(1)+' km detour'}${so?`<br><span class="stopb">Stop ${so.n} · arrive ${Math.max(0,Math.round(so.x.arr))}% → ${so.x.to}% · ≈ ${fmtMin(so.x.min)} at ${Math.round(so.x.P)} kW</span>`:''}</small></span><span class="fr ${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}">${t.f}/${t.n}<small>free</small></span>`;
+    b.innerHTML=`<span class="km">km ${Math.round(h.al)}</span><span class="nm"><span class="op" style="--oc:${OPC[s.o]}"></span>${esc(s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n)}<small>${OPN[s.o]} · ${Math.max(...s.p.map(p=>p[1]))} kW · ${s.$!=null?'€'+s.$.toFixed(2):PRICE[s.o].r}/kWh · ${h.d<0.5?'on route':'+'+h.d.toFixed(1)+' km detour'}${s._md<=MALL_R?` · Mall: ${esc(s._mn)} ${fmtM(s._md)}`:''}${so?`<br><span class="stopb">Stop ${so.n} · arrive ${Math.max(0,Math.round(so.x.arr))}% → ${so.x.to}% · ≈ ${fmtMin(so.x.min)} at ${Math.round(so.x.P)} kW</span>`:''}</small></span><span class="fr ${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}">${t.f}/${t.n}<small>free</small></span>`;
     b.onclick=()=>{setRp('peek'); openSheet(s);}; list.appendChild(b);
   }
   if(!items.length)list.innerHTML='<p class="note" style="padding:8px 4px">No station matches on this route with the current filters.</p>';
@@ -597,6 +631,8 @@ function routeList(){
 // ---------- boot
 (async()=>{
   try{ state.stations=await (await fetch('stations.json')).json(); }catch(e){ toast('Could not load stations'); return; }
+  try{state.malls=await (await fetch('malls.json')).json();}catch(e){state.malls=[];}
+  for(const s of state.stations){let b=1e9,bn=''; for(const m of state.malls){if(Math.abs(m[1]-s.y)>.012||Math.abs(m[2]-s.x)>.018)continue; const d=mDist(s.y,s.x,m[1],m[2]); if(d<b){b=d;bn=m[0]||'Shopping centre';}} s._md=b; s._mn=bn;}
   state._ids=new Set(); state.stations.forEach(s=>s.p.forEach(p=>state._ids.add(p[0])));
   render(); refresh(); loadTripFromHash();
   setInterval(()=>{if(!document.hidden)refresh()},60000);
