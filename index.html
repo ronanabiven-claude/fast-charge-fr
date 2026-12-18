@@ -180,6 +180,20 @@ body.routed:not(.editing) .sw-wrap{display:none}
   body.routed:not(.editing) .leaflet-bottom.leaflet-right{margin-bottom:calc(var(--rpH,0px) + 4px)}
   body.routed:not(.editing) .leaflet-bottom.leaflet-left{margin-bottom:calc(var(--rpH,0px) + 4px)}
 }
+#car{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:0 12px}
+#car summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14px;font-weight:600;list-style:none}
+#car summary::-webkit-details-marker{display:none}
+#car summary::after{content:"▾";margin-left:auto;color:var(--muted)}
+#car[open] summary::after{content:"▴"}
+.car-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:0 0 12px}
+.car-grid label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+.car-grid input{height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(148,163,184,.1);color:var(--text);font:600 16px 'JetBrains Mono',monospace;padding:0 10px;width:100%}
+.rpl{display:block;margin-top:3px;font-size:13px;font-weight:600}
+.rpl.ok{color:var(--free)}.rpl.warn{color:var(--busy)}
+.rp-item.isstop{background:rgba(34,211,238,.1);box-shadow:inset 3px 0 0 var(--accent)}
+.stopb{color:var(--accent);font-weight:700}
+.stopm{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#22d3ee;color:#04202a;font:700 14px 'JetBrains Mono',monospace;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.55)}
+.endm{width:22px;height:22px;border-radius:50%;border:3px dashed #f59e0b;background:rgba(11,18,32,.75)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -212,6 +226,13 @@ body.routed:not(.editing) .sw-wrap{display:none}
   <div id="rpForm">
     <div class="rp-f"><span class="rp-dot" aria-hidden="true">A</span><label class="sr" for="rpFrom">From</label><input id="rpFrom" placeholder="From – city or address" autocomplete="off"><button class="icon-btn" id="rpMe" type="button" aria-label="Use my position"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><div class="sg" id="sgFrom"></div></div>
     <div class="rp-f"><span class="rp-dot b" aria-hidden="true">B</span><label class="sr" for="rpTo">To</label><input id="rpTo" placeholder="To – city or address" autocomplete="off"><div class="sg" id="sgTo"></div></div>
+    <details id="car"><summary id="carSum">My car</summary><div class="car-grid">
+      <label>Battery (kWh)<input id="cBat" type="number" inputmode="decimal" min="10" max="250" step="1"></label>
+      <label>Consumption (kWh/100 km)<input id="cCons" type="number" inputmode="decimal" min="8" max="45" step="0.5"></label>
+      <label>Start charge (%)<input id="cStart" type="number" inputmode="numeric" min="5" max="100" step="1"></label>
+      <label>Arrive with at least (%)<input id="cRes" type="number" inputmode="numeric" min="0" max="40" step="1"></label>
+      <label>Charge up to (%)<input id="cTo" type="number" inputmode="numeric" min="50" max="100" step="5"></label>
+    </div></details>
     <div class="rp-row"><label for="rpW">Stations within</label><select id="rpW"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option></select><button class="btn" id="rpGo" type="button">Plan route</button></div>
   </div>
   <div id="rpSum" hidden></div>
@@ -410,7 +431,40 @@ async function geo(v){
 document.addEventListener('click',e=>{if(!e.target.closest('.sw-wrap'))sg.style.display='none'});
 
 // ---------- trip planner
-const rp=$('#rp'), rpFrom=$('#rpFrom'), rpTo=$('#rpTo'); const rtLayer=L.layerGroup().addTo(map);
+const rp=$('#rp'), rpFrom=$('#rpFrom'), rpTo=$('#rpTo'); const rtLayer=L.layerGroup().addTo(map), stopLayer=L.layerGroup().addTo(map);
+// ---- car / range
+const CAR_DEF={bat:60,cons:20,start:80,res:10,to:80}; let car={...CAR_DEF};
+try{Object.assign(car,JSON.parse(localStorage.getItem('fcCar')||'{}'));}catch(e){}
+const CF={bat:'#cBat',cons:'#cCons',start:'#cStart',res:'#cRes',to:'#cTo'};
+function carUI(){for(const k in CF)$(CF[k]).value=car[k]; const r=carRange(car.start); $('#carSum').textContent=`My car · ${car.bat} kWh · ${car.cons} kWh/100 km · range ≈ ${Math.round(r)} km`;}
+function carRange(soc){return Math.max(0,car.bat*(soc-car.res)/100/(car.cons/100));}
+for(const k in CF)$(CF[k]).addEventListener('input',()=>{const v=parseFloat($(CF[k]).value); if(!isFinite(v))return;
+  const lim={bat:[10,250],cons:[8,45],start:[5,100],res:[0,40],to:[50,100]}[k]; car[k]=Math.min(lim[1],Math.max(lim[0],v));
+  if(car.to<=car.res+5)car.to=Math.min(100,car.res+10); try{localStorage.setItem('fcCar',JSON.stringify(car));}catch(e){}
+  const r=carRange(car.start); $('#carSum').textContent=`My car · ${car.bat} kWh · ${car.cons} kWh/100 km · range ≈ ${Math.round(r)} km`; if(state.route)routeList();});
+carUI();
+function pointAt(R,km){const c=R.cum; if(km<=0)return R.g[0]; for(let i=1;i<c.length;i++){if(c[i]>=km){const t=(km-c[i-1])/((c[i]-c[i-1])||1); return [R.g[i-1][0]+t*(R.g[i][0]-R.g[i-1][0]),R.g[i-1][1]+t*(R.g[i][1]-R.g[i-1][1])];}} return R.g[R.g.length-1];}
+function computeStops(R,items){
+  const kmPerPct=100/car.cons*car.bat/100; // km per 1 % of battery
+  const minP=items.some(s=>Math.max(...s.p.map(p=>p[1]))>=100)?100:50;
+  const el=items.filter(s=>Math.max(...s.p.map(p=>p[1]))>=minP).map(s=>({s,al:R.hit.get(s.i).al,d:R.hit.get(s.i).d,ok:(s._t||tally(s)).f>0})).sort((a,b)=>a.al-b.al);
+  let pos=0, soc=car.start, range0=carRange(car.start), range=range0, used=0; const stops=[]; let fail=null;
+  for(let n=0;n<30;n++){
+    if(pos+range>=R.total){return {stops,range0,end:soc-(R.total-pos+used)/kmPerPct,fail:null};}
+    const cand=el.filter(x=>x.al>pos+1&&x.al+x.d<=pos+range);
+    if(!cand.length){fail=[pos,pos+range];break;}
+    const far=cand[cand.length-1]; const good=cand.filter(x=>x.ok); const pick=good.length&&good[good.length-1].al>=pos+range*0.6?good[good.length-1]:far;
+    const arr=soc-(pick.al+pick.d-pos+used)/kmPerPct;
+    stops.push({s:pick.s,al:pick.al,arr,to:car.to});
+    used=pick.d; pos=pick.al; soc=car.to; range=carRange(car.to)-pick.d; if(range<=0){fail=[pos,pos];break;}
+  }
+  return {stops,range0,end:null,fail};
+}
+function drawStops(R,plan){
+  stopLayer.clearLayers();
+  if(plan.range0<R.total){const q=pointAt(R,plan.range0); L.marker([q[1],q[0]],{icon:L.divIcon({className:'',html:'<div class="endm"></div>',iconSize:[22,22]}),interactive:false,zIndexOffset:500}).addTo(stopLayer);}
+  plan.stops.forEach((st,i)=>L.marker([st.s.y,st.s.x],{icon:L.divIcon({className:'',html:`<div class="stopm">${i+1}</div>`,iconSize:[28,28]}),zIndexOffset:1000}).on('click',()=>openSheet(st.s)).addTo(stopLayer));
+}
 function suggest(inp,box){
   let t,seq=0;
   inp.addEventListener('input',()=>{inp._ll=null; clearTimeout(t); const v=inp.value.trim(); if(v.length<3){box.style.display='none';return;}
@@ -424,7 +478,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.rp-f'))document.que
 $('#rpMe').onclick=()=>{ if(!navigator.geolocation)return toast('Geolocation not available');
   navigator.geolocation.getCurrentPosition(p=>{rpFrom.value='My location'; rpFrom._ll=[p.coords.latitude,p.coords.longitude];},()=>toast('Location permission denied'),{enableHighAccuracy:true,timeout:10000});};
 function openPlanner(){ rp.hidden=false; document.body.classList.add('rpo'); closeSheet(); if(!state.route){$('#rpForm').hidden=false; rpFrom.focus();} }
-function closePlanner(){ state.route=null; rp.classList.remove('routed','editing','half','full'); document.body.classList.remove('routed','editing'); rtLayer.clearLayers(); rp.hidden=true; document.body.classList.remove('rpo'); $('#rpSum').hidden=true; $('#rpList').innerHTML=''; $('#rpForm').hidden=false; render(); }
+function closePlanner(){ state.route=null; stopLayer.clearLayers(); rp.classList.remove('routed','editing','half','full'); document.body.classList.remove('routed','editing'); rtLayer.clearLayers(); rp.hidden=true; document.body.classList.remove('rpo'); $('#rpSum').hidden=true; $('#rpList').innerHTML=''; $('#rpForm').hidden=false; render(); }
 $('#routeBtn').onclick=openPlanner; $('#rpX').onclick=closePlanner;
 function kmD(lat1,lon1,lat2,lon2){const x=(lon2-lon1)*Math.cos((lat1+lat2)*Math.PI/360), y=lat2-lat1; return Math.hypot(x,y)*111.19;}
 function nearest(g,cum,lat,lon,W){
@@ -450,7 +504,7 @@ async function plan(){
     for(let i=1;i<g.length;i++)cum.push(cum[i-1]+kmD(g[i-1][1],g[i-1][0],g[i][1],g[i][0]));
     const W=+$('#rpW').value, hit=new Map();
     for(const s of state.stations){const n=nearest(g,cum,s.y,s.x,W); if(n.d<=W)hit.set(s.i,n);}
-    state.route={hit,total:rt.distance/1000,dur:rt.duration,from:rpFrom.value,to:rpTo.value};
+    state.route={hit,total:rt.distance/1000,dur:rt.duration,from:rpFrom.value,to:rpTo.value,g,cum};
     rtLayer.clearLayers();
     const ll=g.map(c=>[c[1],c[0]]);
     L.polyline(ll,{color:'#0b1220',weight:9,opacity:.55}).addTo(rtLayer); L.polyline(ll,{color:'#22d3ee',weight:5,opacity:.95}).addTo(rtLayer);
@@ -473,15 +527,17 @@ new ResizeObserver(()=>document.documentElement.style.setProperty('--rpH',rp.off
 function routeList(){
   const R=state.route; const sum=$('#rpSum'), list=$('#rpList'); if(!R){return;}
   const items=state.stations.filter(s=>visible(s)).sort((a,b)=>R.hit.get(a.i).al-R.hit.get(b.i).al);
+  const plan=computeStops(R,items); drawStops(R,plan); const stopOf=new Map(plan.stops.map((x,i)=>[x.s.i,{n:i+1,x}]));
+  const pl=plan.fail?`<span class="rpl warn">⚠ No fast charger within reach between km ${Math.round(plan.fail[0])} and ${Math.round(plan.fail[1])}</span>`:(plan.stops.length?`<span class="rpl ok">Range ${Math.round(plan.range0)} km · ${plan.stops.length} charging stop${plan.stops.length>1?'s':''} · arrive ${Math.max(0,Math.round(plan.end))}%</span>`:`<span class="rpl ok">Range ${Math.round(plan.range0)} km · no stop needed · arrive ${Math.max(0,Math.round(plan.end))}%</span>`);
   sum.hidden=false;
-  sum.innerHTML=`<div class="grow"><div><b>${Math.round(R.total)} km</b> · ${fmtDur(R.dur)} · <b>${items.length}</b> stations</div><small style="color:var(--muted)">${esc(R.from.split(',')[0])} → ${esc(R.to.split(',')[0])}</small></div><button class="btn ghost" id="rpEdit" type="button">Edit</button><button class="icon-btn" id="rpClose" type="button" aria-label="Close trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+  sum.innerHTML=`<div class="grow"><div><b>${Math.round(R.total)} km</b> · ${fmtDur(R.dur)} · <b>${items.length}</b> stations</div><small style="color:var(--muted)">${esc(R.from.split(',')[0])} → ${esc(R.to.split(',')[0])}</small>${pl}</div><button class="btn ghost" id="rpEdit" type="button">Edit</button><button class="icon-btn" id="rpClose" type="button" aria-label="Close trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
   $('#rpEdit').onclick=()=>{const ed=!rp.classList.contains('editing'); rp.classList.toggle('editing',ed); document.body.classList.toggle('editing',ed); $('#rpForm').hidden=!ed; if(ed)rpFrom.focus();};
   $('#rpClose').onclick=closePlanner;
   list.innerHTML='';
   for(const s of items){
     const t=s._t||tally(s), c=cls(t), h=R.hit.get(s.i);
-    const b=document.createElement('button'); b.type='button'; b.className='rp-item';
-    b.innerHTML=`<span class="km">km ${Math.round(h.al)}</span><span class="nm"><span class="op" style="--oc:${OPC[s.o]}"></span>${esc(s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n)}<small>${OPN[s.o]} · ${Math.max(...s.p.map(p=>p[1]))} kW · ${s.$!=null?'€'+s.$.toFixed(2):PRICE[s.o].r}/kWh · ${h.d<0.5?'on route':'+'+h.d.toFixed(1)+' km detour'}</small></span><span class="fr ${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}">${t.f}/${t.n}<small>free</small></span>`;
+    const b=document.createElement('button'); b.type='button'; b.className='rp-item'+(stopOf.has(s.i)?' isstop':''); const so=stopOf.get(s.i);
+    b.innerHTML=`<span class="km">km ${Math.round(h.al)}</span><span class="nm"><span class="op" style="--oc:${OPC[s.o]}"></span>${esc(s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n)}<small>${OPN[s.o]} · ${Math.max(...s.p.map(p=>p[1]))} kW · ${s.$!=null?'€'+s.$.toFixed(2):PRICE[s.o].r}/kWh · ${h.d<0.5?'on route':'+'+h.d.toFixed(1)+' km detour'}${so?`<br><span class="stopb">Stop ${so.n} · arrive ${Math.max(0,Math.round(so.x.arr))}% → ${so.x.to}%</span>`:''}</small></span><span class="fr ${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}">${t.f}/${t.n}<small>free</small></span>`;
     b.onclick=()=>{setRp('peek'); openSheet(s);}; list.appendChild(b);
   }
   if(!items.length)list.innerHTML='<p class="note" style="padding:8px 4px">No station matches on this route with the current filters.</p>';
