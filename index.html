@@ -281,7 +281,6 @@ body.routed:not(.editing) .sw-wrap{display:none}
     <span class="sep"></span>
     <button class="chip glass sw" id="fFav" aria-pressed="false">★ Favourites</button>
     <button class="chip glass sw" id="fFree" aria-pressed="false">Free now</button>
-    <button class="chip glass sw" id="fMall" aria-pressed="false">Near a mall</button>
     <button class="chip glass sw" id="fShop" aria-pressed="false">Near a supermarket</button>
   </div>
 </div>
@@ -390,13 +389,12 @@ function dotsHTML(s){
 }
 function mkIcon(s,t,sel){
   const c=cls(t), lab=t.f?t.f:(t.b?'0':'–');
-  return L.divIcon({className:sel?'sel':'',iconSize:[38,38],iconAnchor:[19,38],html:`<div class="pin s-${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}" style="--oc:${OPC[s.o]}"><span>${lab}</span><i></i></div>${state.mallF&&s._md<=MALL_R?'<u class="bag"></u>':''}${state.shopF&&s._sd<=SHOP_R?'<u class="bag cart"></u>':''}${state.dots?dotsHTML(s):''}`});
+  return L.divIcon({className:sel?'sel':'',iconSize:[38,38],iconAnchor:[19,38],html:`<div class="pin s-${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}" style="--oc:${OPC[s.o]}"><span>${lab}</span><i></i></div>${state.shopF&&s._sd<=SHOP_R?'<u class="bag cart"></u>':''}${state.dots?dotsHTML(s):''}`});
 }
 
 function visible(s,cand){
   if(state.route){if(!state.route.hit.has(s.i))return false; if(!cand&&state.route.show&&!state.route.show.has(s.i))return false;}
   if(!state.ops[s.o])return false;
-  if(state.mallF && !(s._md<=MALL_R))return false;
   if(state.shopF && !(s._sd<=SHOP_R))return false;
   if(state.p150 && !s.p.some(p=>p[1]>=150))return false;
   if(state.plug && !s.p.some(p=>p[2].includes(state.plug)))return false;
@@ -592,7 +590,6 @@ document.addEventListener('click',e=>{if(!netPanel.hidden&&!e.target.closest('#n
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!netPanel.hidden){netToggle(false); netBtn.focus();} if(!plugPanel.hidden){plugToggle(false); plugBtn.focus();}}});
 netUI();
 $('#fFree').onclick=e=>{state.free=!state.free; e.currentTarget.setAttribute('aria-pressed',state.free); render();};
-$('#fMall').onclick=e=>{state.mallF=!state.mallF; e.currentTarget.setAttribute('aria-pressed',state.mallF); render();};
 $('#fFav').onclick=e=>{state.favF=!state.favF; e.currentTarget.setAttribute('aria-pressed',state.favF); render(); if(state.favF&&!FAV.size)toast('No favourites yet – open a station and tap the star');};
 $('#shFav').onclick=()=>{const id=state.sel; if(!id)return; FAV.has(id)?FAV.delete(id):FAV.add(id); saveFav(); favUI(); if(state.favF)render();};
 function favUI(){const b=$('#shFav'); const on=FAV.has(state.sel); b.setAttribute('aria-pressed',on); b.setAttribute('aria-label',on?'Remove from favourites':'Add to favourites');}
