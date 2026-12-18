@@ -227,6 +227,12 @@ body.routed:not(.editing) .sw-wrap{display:none}
 #rpTraf .lg::before{content:"";width:18px;height:6px;border-radius:3px;background:var(--c)}
 #rpTraf button{margin-left:auto;min-height:36px;padding:0 12px}
 #fShop{}
+.foodm{width:14px;height:14px;border-radius:50%;background:#f97316;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
+.alt-row{display:flex;justify-content:space-between;gap:10px;width:100%;padding:9px 0;border:0;border-bottom:1px solid var(--line,rgba(148,163,184,.2));background:none;color:inherit;font:500 13px Inter,sans-serif;text-align:left;cursor:pointer}
+.alt-row b{font-family:'JetBrains Mono',monospace;white-space:nowrap}
+.food-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px}
+.food-row b{font-family:'JetBrains Mono',monospace;white-space:nowrap}
+.food-row small{color:var(--muted)}
 .bag.cart{left:auto;right:-9px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d4ed8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='20' r='1.5'/%3E%3Ccircle cx='18' cy='20' r='1.5'/%3E%3Cpath d='M2 3h3l2.5 12h11L21 7H6'/%3E%3C/svg%3E");border-color:#1d4ed8}
 .shopm{width:26px;height:26px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d4ed8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='20' r='1.5'/%3E%3Ccircle cx='18' cy='20' r='1.5'/%3E%3Cpath d='M2 3h3l2.5 12h11L21 7H6'/%3E%3C/svg%3E") center/15px no-repeat;border:3px solid #1d4ed8;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -250,6 +256,16 @@ body.routed:not(.editing) .sw-wrap{display:none}
     <button class="chip glass" data-op="e" style="--c:var(--electra)" aria-pressed="true"><span class="dot"></span>Electra</button>
     <button class="chip glass" data-op="a" style="--c:var(--atlante)" aria-pressed="true"><span class="dot"></span>Atlante</button>
     <button class="chip glass" data-op="c" style="--c:var(--iecharge)" aria-pressed="true"><span class="dot"></span>IECharge</button>
+    <button class="chip glass" data-op="t" style="--c:#ef4444" aria-pressed="true"><span class="dot"></span>Tesla</button>
+    <button class="chip glass" data-op="r" style="--c:#fb923c" aria-pressed="true"><span class="dot"></span>TotalEnergies</button>
+    <button class="chip glass" data-op="f" style="--c:#eab308" aria-pressed="true"><span class="dot"></span>Fastned</button>
+    <button class="chip glass" data-op="g" style="--c:#14b8a6" aria-pressed="true"><span class="dot"></span>Allego</button>
+    <button class="chip glass" data-op="w" style="--c:#3b82f6" aria-pressed="true"><span class="dot"></span>Powerdot</button>
+    <button class="chip glass" data-op="l" style="--c:#ca8a04" aria-pressed="true"><span class="dot"></span>Lidl</button>
+    <span class="sep"></span>
+    <button class="chip glass sw" data-plug="C" aria-pressed="false">CCS</button>
+    <button class="chip glass sw" data-plug="2" aria-pressed="false">Type 2</button>
+    <button class="chip glass sw" data-plug="H" aria-pressed="false">CHAdeMO</button>
     <span class="sep"></span>
     <button class="chip glass sw" id="fFree" aria-pressed="false">Free now</button>
     <button class="chip glass sw" id="f150" aria-pressed="false">≥ 150 kW</button>
@@ -308,11 +324,17 @@ const PRICE={
  i:{r:'≈ €0.51–0.59',n:'IONITY: by card without subscription; subscribers pay about €0.33–0.39. Open data declares €0.69 on some stations.'},
  e:{r:'≈ €0.39–0.64',n:'Electra: varies with demand in the app; by card from about €0.64–0.69. Electra+ lowers it by €0.10–0.20.'},
  c:{r:'≈ €0.25–0.30',n:'IECharge: low-cost network, often away from main roads; check the operator app.'},
- a:{r:'≈ €0.54',n:'Atlante: set per station in the myAtlante app. Atlante Go subscription about €0.29–0.43.'}};
-const OPN={i:'IONITY',e:'Electra',a:'Atlante',c:'IECharge'}, OPC={i:'#38bdf8',e:'#c084fc',a:'#f472b6',c:'#a3e635'}, OPV={i:'var(--ionity)',e:'var(--electra)',a:'var(--atlante)',c:'var(--iecharge)'};
+ a:{r:'≈ €0.54',n:'Atlante: set per station in the myAtlante app. Atlante Go subscription about €0.29–0.43.'},
+ t:{r:'≈ €0.39–0.55',n:'Tesla Supercharger (open to other brands): cheaper with the Tesla app or a subscription; varies by site and time of day.'},
+ r:{r:'≈ €0.60–0.69',n:'TotalEnergies: about €0.69 by card on motorway sites; cheaper with the TotalEnergies pass.'},
+ f:{r:'see app',n:'Fastned: price not in open data; shown in the Fastned app (subscribers pay less).'},
+ g:{r:'see app',n:'Allego: price not in open data; check the operator app or your charge card.'},
+ w:{r:'see app',n:'Powerdot: price not in open data; check the Powerdot app (varies by site).'},
+ l:{r:'≈ €0.39',n:'Lidl: low-cost charging, about €0.39 (lower with a Lidl Plus offer, which may have ended). Mostly for customers in store car parks.'}};
+const OPN={i:'IONITY',e:'Electra',a:'Atlante',c:'IECharge',t:'Tesla',r:'TotalEnergies',f:'Fastned',g:'Allego',w:'Powerdot',l:'Lidl'}, OPC={i:'#38bdf8',e:'#c084fc',a:'#f472b6',c:'#a3e635',t:'#ef4444',r:'#fb923c',f:'#facc15',g:'#2dd4bf',w:'#60a5fa',l:'#fde047'}, OPV={i:'var(--ionity)',e:'var(--electra)',a:'var(--atlante)',c:'var(--iecharge)',t:'#ef4444',r:'#fb923c',f:'#eab308',g:'#14b8a6',w:'#3b82f6',l:'#ca8a04'};
 const CONN={C:'CCS',H:'CHAdeMO','2':'Type 2',E:'Domestic'};
 const $=s=>document.querySelector(s);
-const state={stations:[],live:new Map(),ops:{i:true,e:true,a:true,c:true},free:false,p150:false,sel:null,last:null,loading:false,markers:new Map(),dots:false,malls:[],shops:[],mallF:false,shopF:false,showMalls:false};
+const state={stations:[],live:new Map(),ops:{i:true,e:true,a:true,c:true,t:true,r:true,f:true,g:true,w:true,l:true},plug:null,free:false,p150:false,sel:null,last:null,loading:false,markers:new Map(),dots:false,malls:[],shops:[],mallF:false,shopF:false,showMalls:false};
 try{state.showMalls=localStorage.getItem('fcMalls')==='1';}catch(e){}
 const MALL_R=500, SHOP_R=300; const nearShop=s=>s._md<=MALL_R||s._sd<=MALL_R; const mallLayer=L.layerGroup();
 
@@ -356,6 +378,7 @@ function visible(s,cand){
   if(state.mallF && !(s._md<=MALL_R))return false;
   if(state.shopF && !(s._sd<=SHOP_R))return false;
   if(state.p150 && !s.p.some(p=>p[1]>=150))return false;
+  if(state.plug && !s.p.some(p=>p[2].includes(state.plug)))return false;
   if(state.free && !tally(s).f)return false;
   return true;
 }
@@ -441,8 +464,38 @@ function drawMalls(s,fit){
   mallLayer.clearLayers(); if(!state.showMalls||!s)return;
   const pts=[[s.y,s.x]];
   for(const m of nearMalls(s,3000,3)){L.marker([m.y,m.x],{icon:L.divIcon({className:'',html:'<div class="mallm"></div>',iconSize:[30,30]}),title:m.n,zIndexOffset:300,keyboard:false}).bindTooltip(m.n,{permanent:true,direction:'top',offset:[0,-16],className:'mt'}).addTo(mallLayer); pts.push([m.y,m.x]);}
+  for(const m of (foodRes.get(s.i)||[]).slice(0,6)){L.marker([m.y,m.x],{icon:L.divIcon({className:'',html:'<div class="foodm"></div>',iconSize:[14,14]}),title:m.n||'',zIndexOffset:200,keyboard:false}).bindTooltip(m.n||FOODT[m.k]||'Food',{direction:'top',offset:[0,-8],className:'mt'}).addTo(mallLayer);}
   for(const m of nearShops(s,2000,3)){L.marker([m.y,m.x],{icon:L.divIcon({className:'',html:'<div class="shopm"></div>',iconSize:[26,26]}),title:m.n,zIndexOffset:250,keyboard:false}).bindTooltip(m.n,{permanent:true,direction:'top',offset:[0,-14],className:'mt'}).addTo(mallLayer); pts.push([m.y,m.x]);}
   if(fit&&pts.length>1){const mob=innerWidth<700; map.fitBounds(L.latLngBounds(pts),{maxZoom:16,paddingTopLeft:mob?[30,90]:[440,60],paddingBottomRight:[30,mob?Math.round(innerHeight*.5):40]});}
+}
+const OVP=[['https://overpass.kumi.systems/api/interpreter',10000],['https://maps.mail.ru/osm/tools/overpass/api/interpreter',10000],['https://overpass-api.de/api/interpreter',50000]];
+const foodCache=new Map(), foodRes=new Map(), FOOD_R=400;
+const FOODT={restaurant:'Restaurant',cafe:'Café',fast_food:'Fast food'};
+async function foodFor(s){
+  if(foodCache.has(s.i))return foodCache.get(s.i);
+  const q=`[out:json][timeout:40];nwr(around:${FOOD_R},${s.y},${s.x})["amenity"~"^(restaurant|cafe|fast_food)$"];out center tags 80;`;
+  const pr=(async()=>{
+    try{let j=null;
+      for(const [ep,ms] of OVP){const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),ms);
+        try{const r=await fetch(ep,{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)}); if(r.ok){const tx=await r.text(); if(tx.trimStart()[0]==='{'){const o=JSON.parse(tx); if(Array.isArray(o.elements)&&!o.remark){j=o; break;}}}}catch(e){} finally{clearTimeout(to);} }
+      if(!j)throw 0;
+      const lst=j.elements.map(e=>{const c=e.center||e, t=e.tags||{}; return {n:t.name||t.brand||FOODT[t.amenity],k:t.amenity,y:c.lat,x:c.lon,d:mDist(s.y,s.x,c.lat,c.lon)};})      .filter(x=>x.y!=null).sort((a,b)=>a.d-b.d); foodRes.set(s.i,lst); return lst;
+    }catch(e){foodCache.delete(s.i); return null;} })();
+  foodCache.set(s.i,pr); return pr;
+}
+function fillFood(s){
+  const box=$('#foodBox'); if(!box)return; box.innerHTML='<p class="note" style="margin:0 0 6px">Loading… (can take up to a minute)</p>';
+  foodFor(s).then(l=>{ if(state.sel!==s.i||!$('#foodBox'))return;
+    $('#foodBox').innerHTML=l===null?'<p class="note" style="margin:0 0 6px">Food places unavailable right now.</p>':!l.length?'<p class="note" style="margin:0 0 6px">No restaurant or café within 400 m.</p>':l.slice(0,6).map(x=>`<div class="food-row"><span>${esc(x.n||'Place')} <small>${FOODT[x.k]||''}</small></span><b>${fmtM(x.d)}</b></div>`).join('')+(l.length>6?`<p class="note" style="margin:4px 0 0">+ ${l.length-6} more within 400 m</p>`:'');
+    if(state.showMalls)drawMalls(s,false);});
+}
+function altFor(s,n){
+  const out=[]; for(const x of state.stations){if(x.i===s.i||!state.ops[x.o])continue; if(Math.abs(x.y-s.y)>.14||Math.abs(x.x-s.x)>.2)continue; if(state.plug&&!x.p.some(p=>p[2].includes(state.plug)))continue; const mp=Math.max(...x.p.map(p=>p[1])); if(mp<50)continue; const t=x._t||tally(x); if(!t.f)continue; const d=mDist(s.y,s.x,x.y,x.x); if(d<=15000)out.push({s:x,d,f:t.f,n:t.n,mp});}
+  return out.sort((a,b)=>a.d-b.d).slice(0,n);
+}
+function altBlock(s,t){
+  if(t.f||t.u===t.n)return '';
+  const l=altFor(s,3); return `<h3>This station is full or out of order</h3>${l.length?l.map(a=>`<button class="alt-row" type="button" data-alt="${esc(a.s.i)}"><span>${esc(a.s.n)} <small style="color:var(--muted)">${OPN[a.s.o]} · ${a.mp} kW</small></span><b>${a.f}/${a.n} free · ${fmtM(a.d)}</b></button>`).join(''):'<p class="note" style="margin:0 0 6px">No free fast charger within 15 km.</p>'}`;
 }
 function fillSheet(s,keepScroll){
   const t=tally(s); const sc=$('#shBody').scrollTop;
@@ -450,7 +503,7 @@ function fillSheet(s,keepScroll){
   $('#shT').textContent=s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n;
   $('#shA').textContent=s.a;
   const maxP=Math.max(...s.p.map(p=>p[1]));
-  const pi=PRICE[s.o]; const unit='<span style="font:500 13px Inter;color:var(--muted)"> /kWh</span>';
+  const pi=PRICE[s.o]; const unit=pi.r[0]==='s'&&s.$==null?'':'<span style="font:500 13px Inter;color:var(--muted)"> /kWh</span>';
   const price=s.$!=null?`<div class="price">€${s.$.toFixed(2)}${unit}</div><small style="color:var(--muted)">declared in open data</small>`:`<div class="price">${pi.r}${unit}</div><small style="color:var(--muted)">indicative · check app</small>`;
   const rows=[...s.p].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(p=>{
     const q=plugStatus(p[0]); const cn=[...p[2]].map(c=>CONN[c]).filter(Boolean).join(' / ')||'—';
@@ -460,10 +513,14 @@ function fillSheet(s,keepScroll){
     <div class="tiles"><div class="tile f"><b>${t.f}</b><span>Free</span></div><div class="tile b"><b>${t.b}</b><span>In use</span></div><div class="tile o"><b>${t.o}</b><span>Out of order</span></div></div>
     <div class="meta"><div class="m"><small>Price</small>${price}</div><div class="m"><small>Max power</small><b>${maxP} kW</b></div><div class="m"><small>Hours</small><b>${esc(s.h||'—')}</b></div>${t.u?`<div class="m"><small>Status unknown</small><b>${t.u} plugs</b></div>`:''}</div>
     <a class="go" href="https://www.google.com/maps/dir/?api=1&destination=${s.y},${s.x}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Navigate</a>
+    ${altBlock(s,t)}
     ${mallBlock(s)}
+    <h3>Food &amp; coffee within 400 m</h3><div id="foodBox"></div>
     <h3>${s.p.length} plugs · last update</h3>${rows}
     <p class="note">Status comes from the national open-data feed; each operator pushes updates at its own pace, so check the age on the right. ${s.$==null?'Price: this operator does not publish tariffs in the open data, so the figure is indicative (press reports, mid-2026). ':'Price is the ad-hoc tariff declared in open data. '}${pi.n}</p>`;
   if(keepScroll)$('#shBody').scrollTop=sc;
+  document.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>{const a=state.stations.find(x=>x.i===b.dataset.alt); if(a){openSheet(a); map.setView([a.y,a.x],Math.max(map.getZoom(),15));}});
+  fillFood(s);
   const mt=$('#mallTgl'); if(mt)mt.onclick=()=>{state.showMalls=!state.showMalls; try{localStorage.setItem('fcMalls',state.showMalls?'1':'0');}catch(e){} fillSheet(s,true); drawMalls(s,state.showMalls);};
 }
 function openSheet(s){
@@ -482,6 +539,7 @@ let sy=null; sheet.addEventListener('touchstart',e=>{if($('#shBody').scrollTop<=
 sheet.addEventListener('touchend',e=>{if(sy!=null&&e.changedTouches[0].clientY-sy>80)closeSheet();sy=null});
 
 // ---------- filters
+document.querySelectorAll('.chip[data-plug]').forEach(b=>b.onclick=()=>{const k=b.dataset.plug; state.plug=state.plug===k?null:k; document.querySelectorAll('.chip[data-plug]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.plug===state.plug)); render();});
 document.querySelectorAll('.chip[data-op]').forEach(b=>b.onclick=()=>{const k=b.dataset.op; state.ops[k]=!state.ops[k]; b.setAttribute('aria-pressed',state.ops[k]); render();});
 $('#fFree').onclick=e=>{state.free=!state.free; e.currentTarget.setAttribute('aria-pressed',state.free); render();};
 $('#f150').onclick=e=>{state.p150=!state.p150; e.currentTarget.setAttribute('aria-pressed',state.p150); render();};
@@ -671,10 +729,11 @@ function routeList(){
    $('#rpGM').href='https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+pt(rpFrom._ll)+'&destination='+pt(rpTo._ll)+(wp?'&waypoints='+encodeURIComponent(wp):'');
    $('#rpGM').title='Open this route with live traffic in Google Maps (charging stops as waypoints)';}
   list.innerHTML='';
+  setTimeout(async()=>{for(const x of plan.stops){const l=await foodFor(x.s); const el=document.getElementById('fd-'+x.s.i); if(el)el.textContent=l===null?'':(l.length?'Food & coffee: '+l.length+' place'+(l.length>1?'s':'')+' within 400 m':'No food within 400 m');}},0);
   for(const s of items){
     const t=s._t||tally(s), c=cls(t), h=R.hit.get(s.i);
     const b=document.createElement('button'); b.type='button'; b.className='rp-item'+(stopOf.has(s.i)?' isstop':''); const so=stopOf.get(s.i);
-    b.innerHTML=`<span class="km">km ${Math.round(h.al)}</span><span class="nm"><span class="op" style="--oc:${OPC[s.o]}"></span>${esc(s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n)}<small>${OPN[s.o]} · ${Math.max(...s.p.map(p=>p[1]))} kW · ${s.$!=null?'€'+s.$.toFixed(2):PRICE[s.o].r}/kWh · ${h.d<0.5?'on route':'+'+h.d.toFixed(1)+' km detour'}${s._md<=MALL_R?` · Mall: ${esc(s._mn)} ${fmtM(s._md)}`:''}${s._sd<=MALL_R?` · Supermarket: ${esc(s._sn)} ${fmtM(s._sd)}`:''}${so?`<br><span class="stopb">Stop ${so.n} · arrive ${Math.max(0,Math.round(so.x.arr))}% → ${so.x.to}% · ≈ ${fmtMin(so.x.min)} at ${Math.round(so.x.P)} kW</span>`:''}</small></span><span class="fr ${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}">${t.f}/${t.n}<small>free</small></span>`;
+    b.innerHTML=`<span class="km">km ${Math.round(h.al)}</span><span class="nm"><span class="op" style="--oc:${OPC[s.o]}"></span>${esc(s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n)}<small>${OPN[s.o]} · ${Math.max(...s.p.map(p=>p[1]))} kW · ${s.$!=null?'€'+s.$.toFixed(2)+'/kWh':PRICE[s.o].r+(PRICE[s.o].r[0]==='s'?'':'/kWh')} · ${h.d<0.5?'on route':'+'+h.d.toFixed(1)+' km detour'}${s._md<=MALL_R?` · Mall: ${esc(s._mn)} ${fmtM(s._md)}`:''}${s._sd<=MALL_R?` · Supermarket: ${esc(s._sn)} ${fmtM(s._sd)}`:''}${so?`<br><span class="stopb">Stop ${so.n} · arrive ${Math.max(0,Math.round(so.x.arr))}% → ${so.x.to}% · ≈ ${fmtMin(so.x.min)} at ${Math.round(so.x.P)} kW</span>${t.f?'':(()=>{const al=altFor(s,1)[0]; return `<br><span class="stopb" style="color:var(--out,#f87171)">Full now${al?' · alternative: '+esc(al.s.n)+' ('+al.f+' free, '+fmtM(al.d)+')':' · no free fast charger within 15 km'}</span>`;})()}<br><span class="food" id="fd-${esc(s.i)}"></span>`:''}</small></span><span class="fr ${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}">${t.f}/${t.n}<small>free</small></span>`;
     b.onclick=()=>{setRp('peek'); openSheet(s);}; list.appendChild(b);
   }
   if(!items.length)list.innerHTML='<p class="note" style="padding:8px 4px">No station matches on this route with the current filters.</p>';

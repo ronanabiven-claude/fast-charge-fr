@@ -5,11 +5,11 @@ CSV: https://transport.data.gouv.fr/resources/84013/download
 import sys, re, json
 import pandas as pd
 s = pd.read_csv(sys.argv[1], dtype=str, low_memory=False, encoding='utf-8').drop_duplicates('id_pdc_itinerance')
+OPS=[('i',['ionity']),('e',['electra']),('a',['atlante']),('t',['tesla']),('r',['totalenergies']),('f',['fastned']),('g',['allego']),('w',['power dot','powerdot']),('l',['lidl'])]
 def op(r):
-    t = (str(r.nom_operateur) + str(r.nom_enseigne)).lower()
-    if 'ionity' in t: return 'i'
-    if 'electra' in t: return 'e'
-    if 'atlante' in t: return 'a'
+    t = (str(r.nom_operateur) + ' ' + str(r.nom_enseigne)).lower()
+    for k, names in OPS:
+        if any(n in t for n in names): return k
     if 'iecharge' in str(r.nom_operateur).lower().replace(' ', '') or str(r.id_pdc_itinerance).startswith('FRIENE'): return 'c'
 s['op'] = s.apply(op, axis=1); s = s[s.op.notna()].copy()
 s['lat'] = s.consolidated_latitude.astype(float); s['lon'] = s.consolidated_longitude.astype(float)
