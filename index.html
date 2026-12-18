@@ -160,6 +160,26 @@ body.rpo #top{display:none}
 .rp-item .fr small{display:block;font:500 11px Inter,sans-serif;color:var(--muted)}
 .fr.free{color:var(--free)}.fr.busy{color:var(--busy)}.fr.out{color:var(--out)}.fr.unk{color:var(--unk)}
 .rpm{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 13px Inter,sans-serif;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+body.rpo.routed:not(.editing) #top{display:flex}
+body.routed:not(.editing) .sw-wrap{display:none}
+#rp.editing #rpList{display:none}
+.rp-grab{display:none;height:26px;margin:0 auto;width:100%;position:relative;cursor:pointer}
+.rp-grab::after{content:"";position:absolute;left:50%;top:10px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:var(--line);background:rgba(148,163,184,.55)}
+#rp.routed{top:calc(76px + var(--safe-t));max-height:calc(100dvh - 150px - var(--safe-b))}
+#rp.routed.editing{top:calc(12px + var(--safe-t))}
+@media(min-width:700px){#rpClose{display:none}}
+@media(max-width:699.98px){
+  #rp.routed:not(.editing){left:0;right:0;top:auto;bottom:0;max-width:none;max-height:none;border-radius:22px 22px 0 0;padding:0 14px calc(8px + var(--safe-b));touch-action:pan-y}
+  #rp.routed:not(.editing) .rp-head{display:none}
+  #rp.routed:not(.editing) .rp-grab{display:block}
+  #rp.routed:not(.editing) #rpList{height:0;margin:0;overflow:hidden}
+  #rp.routed.half:not(.editing) #rpList{height:36dvh;overflow-y:auto}
+  #rp.routed.full:not(.editing) #rpList{height:68dvh;overflow-y:auto}
+  #rp.routed:not(.editing) #rpSum{margin:0 0 4px}
+  body.routed:not(.editing) #status,body.routed:not(.editing) #fab{display:none}
+  body.routed:not(.editing) .leaflet-bottom.leaflet-right{margin-bottom:calc(var(--rpH,0px) + 4px)}
+  body.routed:not(.editing) .leaflet-bottom.leaflet-left{margin-bottom:calc(var(--rpH,0px) + 4px)}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -187,6 +207,7 @@ body.rpo #top{display:none}
 </div>
 
 <section id="rp" class="glass" hidden aria-label="Trip planner">
+  <div class="rp-grab" id="rpGrab" role="button" tabindex="0" aria-label="Show or hide the station list"></div>
   <div class="rp-head"><span>Plan a trip</span><button class="icon-btn" id="rpX" aria-label="Close trip planner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="rpForm">
     <div class="rp-f"><span class="rp-dot" aria-hidden="true">A</span><label class="sr" for="rpFrom">From</label><input id="rpFrom" placeholder="From – city or address" autocomplete="off"><button class="icon-btn" id="rpMe" type="button" aria-label="Use my position"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><div class="sg" id="sgFrom"></div></div>
@@ -265,7 +286,7 @@ function render(){
     if(!m){m=L.marker([s.y,s.x],{keyboard:true,title:s.n,riseOnHover:true}); m.on('click',()=>openSheet(s)); state.markers.set(s.i,m);}
     m._s=t; m.setIcon(mkIcon(s,t,state.sel===s.i)); add.push(m);
   }
-  cluster.addLayers(add); updateStatus();
+  cluster.addLayers(add); updateStatus(); if(state.route)routeList();
 }
 function parseLive(txt){
   const ids=state._ids; const out=new Map(); const nowT=Date.now();
@@ -398,7 +419,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.rp-f'))document.que
 $('#rpMe').onclick=()=>{ if(!navigator.geolocation)return toast('Geolocation not available');
   navigator.geolocation.getCurrentPosition(p=>{rpFrom.value='My location'; rpFrom._ll=[p.coords.latitude,p.coords.longitude];},()=>toast('Location permission denied'),{enableHighAccuracy:true,timeout:10000});};
 function openPlanner(){ rp.hidden=false; document.body.classList.add('rpo'); closeSheet(); if(!state.route){$('#rpForm').hidden=false; rpFrom.focus();} }
-function closePlanner(){ state.route=null; rtLayer.clearLayers(); rp.hidden=true; document.body.classList.remove('rpo'); $('#rpSum').hidden=true; $('#rpList').innerHTML=''; $('#rpForm').hidden=false; render(); }
+function closePlanner(){ state.route=null; rp.classList.remove('routed','editing','half','full'); document.body.classList.remove('routed','editing'); rtLayer.clearLayers(); rp.hidden=true; document.body.classList.remove('rpo'); $('#rpSum').hidden=true; $('#rpList').innerHTML=''; $('#rpForm').hidden=false; render(); }
 $('#routeBtn').onclick=openPlanner; $('#rpX').onclick=closePlanner;
 function kmD(lat1,lon1,lat2,lon2){const x=(lon2-lon1)*Math.cos((lat1+lat2)*Math.PI/360), y=lat2-lat1; return Math.hypot(x,y)*111.19;}
 function nearest(g,cum,lat,lon,W){
@@ -429,24 +450,34 @@ async function plan(){
     const ll=g.map(c=>[c[1],c[0]]);
     L.polyline(ll,{color:'#0b1220',weight:9,opacity:.55}).addTo(rtLayer); L.polyline(ll,{color:'#22d3ee',weight:5,opacity:.95}).addTo(rtLayer);
     for(const [pt,lab,col] of [[f,'A','#15803d'],[t,'B','#b91c1c']])L.marker(pt,{icon:L.divIcon({className:'',html:`<div class="rpm" style="background:${col}">${lab}</div>`,iconSize:[26,26]}),interactive:false}).addTo(rtLayer);
-    map.fitBounds(L.latLngBounds(ll),{paddingTopLeft:[30,innerWidth<700?280:30],paddingBottomRight:[30,70]});
-    $('#rpForm').hidden=true; render(); routeList();
+    rp.classList.add('routed'); rp.classList.remove('editing','half','full'); document.body.classList.add('routed'); document.body.classList.remove('editing'); $('#rpForm').hidden=true;
+    render();
+    const mob=innerWidth<700; map.invalidateSize(); map.fitBounds(L.latLngBounds(ll),mob?{paddingTopLeft:[24,96],paddingBottomRight:[24,190]}:{paddingTopLeft:[440,90],paddingBottomRight:[40,40]});
   }catch(e){toast('Could not compute the route – try again');}
   finally{btn.disabled=false; btn.textContent='Plan route';}
 }
 $('#rpGo').onclick=plan;
+function setRp(st){rp.classList.remove('half','full'); if(st!=='peek')rp.classList.add(st);}
+function cycleRp(){const st=rp.classList.contains('full')?'full':rp.classList.contains('half')?'half':'peek'; setRp(st==='peek'?'half':st==='half'?'full':'peek');}
+rp.addEventListener('click',e=>{if(rp.classList.contains('routed')&&!rp.classList.contains('editing')&&e.target.closest('#rpGrab,#rpSum .grow'))cycleRp();});
+$('#rpGrab').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cycleRp();}});
+let ty=null; rp.addEventListener('touchstart',e=>{ty=e.target.closest('#rpGrab,#rpSum')?e.touches[0].clientY:null},{passive:true});
+rp.addEventListener('touchend',e=>{if(ty==null)return; const dy=e.changedTouches[0].clientY-ty; ty=null; if(Math.abs(dy)<40)return;
+  const st=rp.classList.contains('full')?2:rp.classList.contains('half')?1:0, n=Math.max(0,Math.min(2,st+(dy<0?1:-1))); setRp(['peek','half','full'][n]);});
+new ResizeObserver(()=>document.documentElement.style.setProperty('--rpH',rp.offsetHeight+'px')).observe(rp);
 function routeList(){
   const R=state.route; const sum=$('#rpSum'), list=$('#rpList'); if(!R){return;}
   const items=state.stations.filter(s=>visible(s)).sort((a,b)=>R.hit.get(a.i).al-R.hit.get(b.i).al);
   sum.hidden=false;
-  sum.innerHTML=`<div class="grow"><div><b>${Math.round(R.total)} km</b> · ${fmtDur(R.dur)} · <b>${items.length}</b> stations</div><small style="color:var(--muted)">${esc(R.from.split(',')[0])} → ${esc(R.to.split(',')[0])}</small></div><button class="btn ghost" id="rpEdit" type="button">Edit</button>`;
-  $('#rpEdit').onclick=()=>{$('#rpForm').hidden=!$('#rpForm').hidden;};
+  sum.innerHTML=`<div class="grow"><div><b>${Math.round(R.total)} km</b> · ${fmtDur(R.dur)} · <b>${items.length}</b> stations</div><small style="color:var(--muted)">${esc(R.from.split(',')[0])} → ${esc(R.to.split(',')[0])}</small></div><button class="btn ghost" id="rpEdit" type="button">Edit</button><button class="icon-btn" id="rpClose" type="button" aria-label="Close trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+  $('#rpEdit').onclick=()=>{const ed=!rp.classList.contains('editing'); rp.classList.toggle('editing',ed); document.body.classList.toggle('editing',ed); $('#rpForm').hidden=!ed; if(ed)rpFrom.focus();};
+  $('#rpClose').onclick=closePlanner;
   list.innerHTML='';
   for(const s of items){
     const t=s._t||tally(s), c=cls(t), h=R.hit.get(s.i);
     const b=document.createElement('button'); b.type='button'; b.className='rp-item';
     b.innerHTML=`<span class="km">km ${Math.round(h.al)}</span><span class="nm"><span class="op" style="--oc:${OPC[s.o]}"></span>${esc(s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n)}<small>${OPN[s.o]} · ${Math.max(...s.p.map(p=>p[1]))} kW · ${h.d<0.5?'on route':'+'+h.d.toFixed(1)+' km detour'}</small></span><span class="fr ${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}">${t.f}/${t.n}<small>free</small></span>`;
-    b.onclick=()=>openSheet(s); list.appendChild(b);
+    b.onclick=()=>{setRp('peek'); openSheet(s);}; list.appendChild(b);
   }
   if(!items.length)list.innerHTML='<p class="note" style="padding:8px 4px">No station matches on this route with the current filters.</p>';
 }
