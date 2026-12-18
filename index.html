@@ -126,6 +126,40 @@ h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 #sugg button:hover{background:rgba(148,163,184,.14)}
 #top{position:fixed}.sw-wrap{position:relative}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#rp{position:fixed;z-index:550;left:12px;right:12px;top:calc(12px + var(--safe-t));max-width:560px;border-radius:var(--r);padding:10px 12px 12px;display:flex;flex-direction:column;max-height:calc(100dvh - 110px - var(--safe-b))}
+#rp[hidden]{display:none}
+#rp.away{display:none}
+body.rpo #top{display:none}
+.rp-head{display:flex;align-items:center;justify-content:space-between;font-weight:700;padding-left:4px}
+.rp-f{position:relative;display:flex;align-items:center;gap:8px;margin-top:6px}
+.rp-f input{flex:1;min-width:0;height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(148,163,184,.1);color:var(--text);font:inherit;padding:0 12px}
+.rp-f input::placeholder{color:var(--muted)}
+.rp-dot{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 13px 'JetBrains Mono',monospace;color:#fff;background:#15803d}
+.rp-dot.b{background:#b91c1c}
+.rp-row{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.rp-row select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel-solid);color:var(--text);font:inherit;padding:0 10px}
+.rp-row label{font-size:14px;color:var(--muted)}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--accent);color:#04202a;font-weight:700}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.btn[disabled]{opacity:.6;cursor:wait}
+.sg{position:absolute;left:36px;right:0;top:52px;z-index:5;border-radius:12px;overflow:hidden;background:var(--panel-solid);border:1px solid var(--line);box-shadow:var(--shadow);display:none}
+.sg button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 14px;min-height:44px;border-top:1px solid var(--line);font-size:14px;color:var(--text)}
+.sg button:first-child{border-top:0}
+#rpSum{display:flex;align-items:center;gap:10px;margin:6px 0 4px;padding:6px 4px;font-size:14px}
+#rpSum[hidden],#rpForm[hidden]{display:none}
+#rpSum b{font-family:'JetBrains Mono',monospace}
+#rpSum .grow{flex:1;min-width:0}
+#rpList{overflow-y:auto;margin-top:4px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.rp-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:52px;padding:8px 4px;border:0;border-top:1px solid var(--line);background:none}
+.rp-item:hover{background:rgba(148,163,184,.1)}
+.rp-item .km{flex:none;width:58px;font:600 13px 'JetBrains Mono',monospace;color:var(--muted)}
+.rp-item .nm{flex:1;min-width:0;font-size:14px;line-height:1.3}
+.rp-item .nm small{display:block;color:var(--muted);font-size:12px}
+.rp-item .op{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--oc)}
+.rp-item .fr{flex:none;font:700 15px 'JetBrains Mono',monospace;text-align:right}
+.rp-item .fr small{display:block;font:500 11px Inter,sans-serif;color:var(--muted)}
+.fr.free{color:var(--free)}.fr.busy{color:var(--busy)}.fr.out{color:var(--out)}.fr.unk{color:var(--unk)}
+.rpm{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 13px Inter,sans-serif;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -152,8 +186,19 @@ h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
   </div>
 </div>
 
+<section id="rp" class="glass" hidden aria-label="Trip planner">
+  <div class="rp-head"><span>Plan a trip</span><button class="icon-btn" id="rpX" aria-label="Close trip planner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="rpForm">
+    <div class="rp-f"><span class="rp-dot" aria-hidden="true">A</span><label class="sr" for="rpFrom">From</label><input id="rpFrom" placeholder="From – city or address" autocomplete="off"><button class="icon-btn" id="rpMe" type="button" aria-label="Use my position"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><div class="sg" id="sgFrom"></div></div>
+    <div class="rp-f"><span class="rp-dot b" aria-hidden="true">B</span><label class="sr" for="rpTo">To</label><input id="rpTo" placeholder="To – city or address" autocomplete="off"><div class="sg" id="sgTo"></div></div>
+    <div class="rp-row"><label for="rpW">Stations within</label><select id="rpW"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option></select><button class="btn" id="rpGo" type="button">Plan route</button></div>
+  </div>
+  <div id="rpSum" hidden></div>
+  <div id="rpList"></div>
+</section>
 <div id="status" class="glass load" aria-live="off"><span class="pulse"></span><span id="stxt">Loading live data…</span></div>
 <div id="fab">
+  <button class="icon-btn glass" id="routeBtn" aria-label="Plan a trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></svg></button>
   <button class="icon-btn glass" id="refresh" aria-label="Refresh live data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
 </div>
 
@@ -205,6 +250,7 @@ function mkIcon(s,t,sel){
   return L.divIcon({className:sel?'sel':'',iconSize:[38,38],iconAnchor:[19,38],html:`<div class="pin s-${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}" style="--oc:${OPC[s.o]}"><span>${lab}</span><i></i></div>`});
 }
 function visible(s){
+  if(state.route&&!state.route.hit.has(s.i))return false;
   if(!state.ops[s.o])return false;
   if(state.p150 && !s.p.some(p=>p[1]>=150))return false;
   if(state.free && !tally(s).f)return false;
@@ -251,7 +297,7 @@ async function refresh(manual){
     const r=await fetch(LIVE+'?t='+Math.floor(Date.now()/30000),{signal:ctl.signal,cache:'no-store'}); clearTimeout(to);
     if(!r.ok)throw new Error('HTTP '+r.status);
     state.live=parseLive(await r.text()); state.last=Date.now(); st.className='glass';
-    render(); if(state.sel){const s=state.stations.find(x=>x.i===state.sel); if(s)fillSheet(s,true);}
+    render(); routeList(); if(state.sel){const s=state.stations.find(x=>x.i===state.sel); if(s)fillSheet(s,true);}
     if(manual)toast('Live data updated');
   }catch(e){
     st.className='glass err'; $('#stxt').textContent=state.live.size?'Offline – showing last data':'Live feed unreachable';
@@ -294,13 +340,13 @@ function fillSheet(s,keepScroll){
   if(keepScroll)$('#shBody').scrollTop=sc;
 }
 function openSheet(s){
-  const prev=state.sel; state.sel=s.i; fillSheet(s); sheet.inert=false; sheet.classList.add('open'); sheet.setAttribute('aria-hidden','false'); $('#shX').focus({preventScroll:true});
+  const prev=state.sel; state.sel=s.i; fillSheet(s); $('#rp').classList.add('away'); sheet.inert=false; sheet.classList.add('open'); sheet.setAttribute('aria-hidden','false'); $('#shX').focus({preventScroll:true});
   for(const id of [prev,s.i]){const m=state.markers.get(id); if(m&&m._s)m.setIcon(mkIcon(state.stations.find(x=>x.i===id),m._s,id===s.i));}
   const narrow=innerWidth<700; const pt=map.project([s.y,s.x],Math.max(map.getZoom(),14));
   map.setView(map.unproject(narrow?pt.add([0,innerHeight*.22]):pt.subtract([200,0]),Math.max(map.getZoom(),14)),Math.max(map.getZoom(),14),{animate:true});
 }
 function closeSheet(){
-  const prev=state.sel; state.sel=null; sheet.classList.remove('open'); sheet.setAttribute('aria-hidden','true'); sheet.inert=true;
+  const prev=state.sel; state.sel=null; sheet.classList.remove('open'); sheet.setAttribute('aria-hidden','true'); sheet.inert=true; $('#rp').classList.remove('away');
   const m=state.markers.get(prev); if(m&&m._s)m.setIcon(mkIcon(state.stations.find(x=>x.i===prev),m._s,false));
 }
 $('#shX').onclick=closeSheet; map.on('click',closeSheet); addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
@@ -336,6 +382,74 @@ async function geo(v){
   }catch(e){}
 }
 document.addEventListener('click',e=>{if(!e.target.closest('.sw-wrap'))sg.style.display='none'});
+
+// ---------- trip planner
+const rp=$('#rp'), rpFrom=$('#rpFrom'), rpTo=$('#rpTo'); const rtLayer=L.layerGroup().addTo(map);
+function suggest(inp,box){
+  let t,seq=0;
+  inp.addEventListener('input',()=>{inp._ll=null; clearTimeout(t); const v=inp.value.trim(); if(v.length<3){box.style.display='none';return;}
+    t=setTimeout(async()=>{const my=++seq; try{const j=await (await fetch('https://api-adresse.data.gouv.fr/search/?limit=5&q='+encodeURIComponent(v))).json(); if(my!==seq)return;
+      box.innerHTML=''; for(const f of j.features){const b=document.createElement('button'); b.type='button'; b.textContent=f.properties.label; b.onclick=()=>{inp.value=f.properties.label; inp._ll=[f.geometry.coordinates[1],f.geometry.coordinates[0]]; box.style.display='none';}; box.appendChild(b);}
+      box.style.display=j.features.length?'block':'none';}catch(e){}},280);});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault(); const b=box.querySelector('button'); if(!inp._ll&&b&&box.style.display!=='none')b.click(); else if(inp===rpTo||inp._ll)$('#rpGo').click();}});
+}
+suggest(rpFrom,$('#sgFrom')); suggest(rpTo,$('#sgTo'));
+document.addEventListener('click',e=>{if(!e.target.closest('.rp-f'))document.querySelectorAll('.sg').forEach(x=>x.style.display='none')});
+$('#rpMe').onclick=()=>{ if(!navigator.geolocation)return toast('Geolocation not available');
+  navigator.geolocation.getCurrentPosition(p=>{rpFrom.value='My location'; rpFrom._ll=[p.coords.latitude,p.coords.longitude];},()=>toast('Location permission denied'),{enableHighAccuracy:true,timeout:10000});};
+function openPlanner(){ rp.hidden=false; document.body.classList.add('rpo'); closeSheet(); if(!state.route){$('#rpForm').hidden=false; rpFrom.focus();} }
+function closePlanner(){ state.route=null; rtLayer.clearLayers(); rp.hidden=true; document.body.classList.remove('rpo'); $('#rpSum').hidden=true; $('#rpList').innerHTML=''; $('#rpForm').hidden=false; render(); }
+$('#routeBtn').onclick=openPlanner; $('#rpX').onclick=closePlanner;
+function kmD(lat1,lon1,lat2,lon2){const x=(lon2-lon1)*Math.cos((lat1+lat2)*Math.PI/360), y=lat2-lat1; return Math.hypot(x,y)*111.19;}
+function nearest(g,cum,lat,lon,W){
+  const ky=111.19, kx=111.19*Math.cos(lat*Math.PI/180), my=W/ky+.01, mx=W/kx+.01; let best=1e9,al=0;
+  for(let i=0;i<g.length-1;i++){
+    const a=g[i],b=g[i+1];
+    if(Math.min(a[1],b[1])>lat+my||Math.max(a[1],b[1])<lat-my||Math.min(a[0],b[0])>lon+mx||Math.max(a[0],b[0])<lon-mx)continue;
+    const ax=(a[0]-lon)*kx, ay=(a[1]-lat)*ky, bx=(b[0]-lon)*kx-ax, by=(b[1]-lat)*ky-ay, l2=bx*bx+by*by;
+    let t=l2?-(ax*bx+ay*by)/l2:0; t=Math.max(0,Math.min(1,t));
+    const d=Math.hypot(ax+t*bx,ay+t*by); if(d<best){best=d; al=cum[i]+t*(cum[i+1]-cum[i]);}
+  }
+  return {d:best,al};
+}
+function fmtDur(sec){const m=Math.round(sec/60),h=Math.floor(m/60); return h?`${h} h ${String(m%60).padStart(2,'0')}`:`${m} min`;}
+async function plan(){
+  const f=rpFrom._ll,t=rpTo._ll; if(!f||!t)return toast('Pick From and To from the suggestions');
+  const btn=$('#rpGo'); btn.disabled=true; btn.textContent='Planning…';
+  try{
+    const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),25000);
+    const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${f[1]},${f[0]};${t[1]},${t[0]}?overview=full&geometries=geojson`,{signal:ctl.signal}); clearTimeout(to);
+    const j=await r.json(); if(j.code!=='Ok')throw new Error(j.code||'no route');
+    const rt=j.routes[0], g=rt.geometry.coordinates, cum=[0];
+    for(let i=1;i<g.length;i++)cum.push(cum[i-1]+kmD(g[i-1][1],g[i-1][0],g[i][1],g[i][0]));
+    const W=+$('#rpW').value, hit=new Map();
+    for(const s of state.stations){const n=nearest(g,cum,s.y,s.x,W); if(n.d<=W)hit.set(s.i,n);}
+    state.route={hit,total:rt.distance/1000,dur:rt.duration,from:rpFrom.value,to:rpTo.value};
+    rtLayer.clearLayers();
+    const ll=g.map(c=>[c[1],c[0]]);
+    L.polyline(ll,{color:'#0b1220',weight:9,opacity:.55}).addTo(rtLayer); L.polyline(ll,{color:'#22d3ee',weight:5,opacity:.95}).addTo(rtLayer);
+    for(const [pt,lab,col] of [[f,'A','#15803d'],[t,'B','#b91c1c']])L.marker(pt,{icon:L.divIcon({className:'',html:`<div class="rpm" style="background:${col}">${lab}</div>`,iconSize:[26,26]}),interactive:false}).addTo(rtLayer);
+    map.fitBounds(L.latLngBounds(ll),{paddingTopLeft:[30,innerWidth<700?280:30],paddingBottomRight:[30,70]});
+    $('#rpForm').hidden=true; render(); routeList();
+  }catch(e){toast('Could not compute the route – try again');}
+  finally{btn.disabled=false; btn.textContent='Plan route';}
+}
+$('#rpGo').onclick=plan;
+function routeList(){
+  const R=state.route; const sum=$('#rpSum'), list=$('#rpList'); if(!R){return;}
+  const items=state.stations.filter(s=>visible(s)).sort((a,b)=>R.hit.get(a.i).al-R.hit.get(b.i).al);
+  sum.hidden=false;
+  sum.innerHTML=`<div class="grow"><div><b>${Math.round(R.total)} km</b> · ${fmtDur(R.dur)} · <b>${items.length}</b> stations</div><small style="color:var(--muted)">${esc(R.from.split(',')[0])} → ${esc(R.to.split(',')[0])}</small></div><button class="btn ghost" id="rpEdit" type="button">Edit</button>`;
+  $('#rpEdit').onclick=()=>{$('#rpForm').hidden=!$('#rpForm').hidden;};
+  list.innerHTML='';
+  for(const s of items){
+    const t=s._t||tally(s), c=cls(t), h=R.hit.get(s.i);
+    const b=document.createElement('button'); b.type='button'; b.className='rp-item';
+    b.innerHTML=`<span class="km">km ${Math.round(h.al)}</span><span class="nm"><span class="op" style="--oc:${OPC[s.o]}"></span>${esc(s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n)}<small>${OPN[s.o]} · ${Math.max(...s.p.map(p=>p[1]))} kW · ${h.d<0.5?'on route':'+'+h.d.toFixed(1)+' km detour'}</small></span><span class="fr ${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}">${t.f}/${t.n}<small>free</small></span>`;
+    b.onclick=()=>openSheet(s); list.appendChild(b);
+  }
+  if(!items.length)list.innerHTML='<p class="note" style="padding:8px 4px">No station matches on this route with the current filters.</p>';
+}
 
 // ---------- boot
 (async()=>{
