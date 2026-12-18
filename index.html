@@ -90,7 +90,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media(min-width:700px){.leaflet-control-zoom{display:block;border:0!important;margin-top:150px!important}.leaflet-control-zoom a{background:var(--panel-solid)!important;color:var(--text)!important;border-color:var(--line)!important}}
 
 /* sheet */
-#sheet{position:fixed;z-index:600;left:0;right:0;bottom:0;max-height:78vh;max-height:78dvh;border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;padding-bottom:var(--safe-b)}
+#sheet{position:fixed;z-index:600;left:0;right:0;bottom:0;max-height:52vh;max-height:52dvh;border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;padding-bottom:var(--safe-b)}
 #sheet.open{transform:none}
 @media(min-width:700px){#sheet{left:16px;right:auto;bottom:16px;width:400px;max-height:calc(100vh - 32px);border-radius:var(--r);transform:translateX(-120%)}}
 .grab{flex:none;width:42px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 0}
@@ -177,7 +177,14 @@ body.routed:not(.editing) .sw-wrap{display:none}
   #rp.routed:not(.editing) #rpList{height:0;margin:0;overflow:hidden}
   #rp.routed.half:not(.editing) #rpList{height:36dvh;overflow-y:auto}
   #rp.routed.full:not(.editing) #rpList{height:68dvh;overflow-y:auto}
-  #rp.routed:not(.editing) #rpSum{margin:0 0 4px}
+  #rp.routed:not(.editing) #rpSum{margin:0 0 4px;flex-wrap:wrap;gap:2px 8px;padding:2px 2px}
+  #rp.routed:not(.editing) #rpSum .grow{flex:1 1 100%}
+  #rp.routed:not(.editing) #rpSum .btn{padding:0 14px;height:40px;font-size:13px}
+  #rp.routed:not(.editing) #rpSum .icon-btn{width:40px;height:40px}
+  #rp.routed:not(.editing) #rpSum #rpClose{margin-left:auto}
+  #rp.routed:not(.editing) #rpSum small{display:none}
+  #rp.routed.editing #rpSum{display:none}
+  #rp.editing{max-height:calc(100dvh - 24px - var(--safe-b));overflow-y:auto}
   body.routed:not(.editing) #status,body.routed:not(.editing) #refresh,body.routed:not(.editing) #routeBtn{display:none}
   body.routed:not(.editing) #fab{bottom:calc(var(--rpH,0px) + 14px)}
   body.routed:not(.editing) .leaflet-bottom.leaflet-right{margin-bottom:calc(var(--rpH,0px) + 4px)}
@@ -227,6 +234,14 @@ body.routed:not(.editing) .sw-wrap{display:none}
 #rpTraf .lg::before{content:"";width:18px;height:6px;border-radius:3px;background:var(--c)}
 #rpTraf button{margin-left:auto;min-height:36px;padding:0 12px}
 #fShop{}
+.rp-recent{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 6px;padding:2px 0}
+.rp-recent::-webkit-scrollbar{display:none}
+.rp-recent[hidden]{display:none}
+.rp-recent button{flex:none;height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line,rgba(148,163,184,.35));background:rgba(148,163,184,.12);color:inherit;font:600 12.5px Inter,sans-serif;white-space:nowrap;cursor:pointer;max-width:70vw;overflow:hidden;text-overflow:ellipsis}
+.rp-recent button:hover{background:rgba(148,163,184,.24)}
+#shFav svg{fill:none}
+#shFav[aria-pressed=true]{color:#facc15}
+#shFav[aria-pressed=true] svg{fill:currentColor}
 .foodm{width:14px;height:14px;border-radius:50%;background:#f97316;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
 .alt-row{display:flex;justify-content:space-between;gap:10px;width:100%;padding:9px 0;border:0;border-bottom:1px solid var(--line,rgba(148,163,184,.2));background:none;color:inherit;font:500 13px Inter,sans-serif;text-align:left;cursor:pointer}
 .alt-row b{font-family:'JetBrains Mono',monospace;white-space:nowrap}
@@ -267,6 +282,7 @@ body.routed:not(.editing) .sw-wrap{display:none}
     <button class="chip glass sw" data-plug="2" aria-pressed="false">Type 2</button>
     <button class="chip glass sw" data-plug="H" aria-pressed="false">CHAdeMO</button>
     <span class="sep"></span>
+    <button class="chip glass sw" id="fFav" aria-pressed="false">★ Favourites</button>
     <button class="chip glass sw" id="fFree" aria-pressed="false">Free now</button>
     <button class="chip glass sw" id="f150" aria-pressed="false">≥ 150 kW</button>
     <button class="chip glass sw" id="fMall" aria-pressed="false">Near a mall</button>
@@ -280,6 +296,7 @@ body.routed:not(.editing) .sw-wrap{display:none}
   <div id="rpForm">
     <div class="rp-f"><span class="rp-dot" aria-hidden="true">A</span><label class="sr" for="rpFrom">From</label><input id="rpFrom" placeholder="From – city or address" autocomplete="off"><button class="icon-btn" id="rpMe" type="button" aria-label="Use my position"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><div class="sg" id="sgFrom"></div></div>
     <div class="rp-f"><span class="rp-dot b" aria-hidden="true">B</span><label class="sr" for="rpTo">To</label><input id="rpTo" placeholder="To – city or address" autocomplete="off"><div class="sg" id="sgTo"></div></div>
+    <div class="rp-recent" id="rpRecent" hidden aria-label="Recent trips"></div>
     <details id="car"><summary id="carSum">My car</summary><div class="car-grid">
       <label>Battery (kWh)<input id="cBat" type="number" inputmode="decimal" min="10" max="250" step="1"></label>
       <label>Consumption (kWh/100 km)<input id="cCons" type="number" inputmode="decimal" min="8" max="45" step="0.5"></label>
@@ -307,6 +324,7 @@ body.routed:not(.editing) .sw-wrap{display:none}
   <div class="grab"></div>
   <div class="sh-head">
     <div style="flex:1;min-width:0"><span class="badge" id="shB"></span><h2 id="shT"></h2><p id="shA"></p></div>
+    <button class="icon-btn" id="shFav" type="button" aria-pressed="false" aria-label="Add to favourites"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></button>
     <button class="icon-btn" id="shX" aria-label="Close details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="sh-body" id="shBody"></div>
@@ -334,8 +352,11 @@ const PRICE={
 const OPN={i:'IONITY',e:'Electra',a:'Atlante',c:'IECharge',t:'Tesla',r:'TotalEnergies',f:'Fastned',g:'Allego',w:'Powerdot',l:'Lidl'}, OPC={i:'#38bdf8',e:'#c084fc',a:'#f472b6',c:'#a3e635',t:'#ef4444',r:'#fb923c',f:'#facc15',g:'#2dd4bf',w:'#60a5fa',l:'#fde047'}, OPV={i:'var(--ionity)',e:'var(--electra)',a:'var(--atlante)',c:'var(--iecharge)',t:'#ef4444',r:'#fb923c',f:'#eab308',g:'#14b8a6',w:'#3b82f6',l:'#ca8a04'};
 const CONN={C:'CCS',H:'CHAdeMO','2':'Type 2',E:'Domestic'};
 const $=s=>document.querySelector(s);
-const state={stations:[],live:new Map(),ops:{i:true,e:true,a:true,c:true,t:true,r:true,f:true,g:true,w:true,l:true},plug:null,free:false,p150:false,sel:null,last:null,loading:false,markers:new Map(),dots:false,malls:[],shops:[],mallF:false,shopF:false,showMalls:false};
+const state={stations:[],live:new Map(),ops:{i:true,e:true,a:true,c:true,t:true,r:true,f:true,g:true,w:true,l:true},plug:null,favF:false,free:false,p150:false,sel:null,last:null,loading:false,markers:new Map(),dots:false,malls:[],shops:[],mallF:false,shopF:false,showMalls:false};
 try{state.showMalls=localStorage.getItem('fcMalls')==='1';}catch(e){}
+let FAV=new Set(), RECENT=[];
+try{FAV=new Set(JSON.parse(localStorage.getItem('fcFav')||'[]')); RECENT=JSON.parse(localStorage.getItem('fcRecent')||'[]');}catch(e){}
+const saveFav=()=>{try{localStorage.setItem('fcFav',JSON.stringify([...FAV]));}catch(e){}};
 const MALL_R=500, SHOP_R=300; const nearShop=s=>s._md<=MALL_R||s._sd<=MALL_R; const mallLayer=L.layerGroup();
 
 // ---------- map
@@ -379,6 +400,7 @@ function visible(s,cand){
   if(state.shopF && !(s._sd<=SHOP_R))return false;
   if(state.p150 && !s.p.some(p=>p[1]>=150))return false;
   if(state.plug && !s.p.some(p=>p[2].includes(state.plug)))return false;
+  if(state.favF && !FAV.has(s.i))return false;
   if(state.free && !tally(s).f)return false;
   return true;
 }
@@ -520,7 +542,7 @@ function fillSheet(s,keepScroll){
     <p class="note">Status comes from the national open-data feed; each operator pushes updates at its own pace, so check the age on the right. ${s.$==null?'Price: this operator does not publish tariffs in the open data, so the figure is indicative (press reports, mid-2026). ':'Price is the ad-hoc tariff declared in open data. '}${pi.n}</p>`;
   if(keepScroll)$('#shBody').scrollTop=sc;
   document.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>{const a=state.stations.find(x=>x.i===b.dataset.alt); if(a){openSheet(a); map.setView([a.y,a.x],Math.max(map.getZoom(),15));}});
-  fillFood(s);
+  favUI(); fillFood(s);
   const mt=$('#mallTgl'); if(mt)mt.onclick=()=>{state.showMalls=!state.showMalls; try{localStorage.setItem('fcMalls',state.showMalls?'1':'0');}catch(e){} fillSheet(s,true); drawMalls(s,state.showMalls);};
 }
 function openSheet(s){
@@ -544,6 +566,9 @@ document.querySelectorAll('.chip[data-op]').forEach(b=>b.onclick=()=>{const k=b.
 $('#fFree').onclick=e=>{state.free=!state.free; e.currentTarget.setAttribute('aria-pressed',state.free); render();};
 $('#f150').onclick=e=>{state.p150=!state.p150; e.currentTarget.setAttribute('aria-pressed',state.p150); render();};
 $('#fMall').onclick=e=>{state.mallF=!state.mallF; e.currentTarget.setAttribute('aria-pressed',state.mallF); render();};
+$('#fFav').onclick=e=>{state.favF=!state.favF; e.currentTarget.setAttribute('aria-pressed',state.favF); render(); if(state.favF&&!FAV.size)toast('No favourites yet – open a station and tap the star');};
+$('#shFav').onclick=()=>{const id=state.sel; if(!id)return; FAV.has(id)?FAV.delete(id):FAV.add(id); saveFav(); favUI(); if(state.favF)render();};
+function favUI(){const b=$('#shFav'); const on=FAV.has(state.sel); b.setAttribute('aria-pressed',on); b.setAttribute('aria-label',on?'Remove from favourites':'Add to favourites');}
 $('#fShop').onclick=e=>{state.shopF=!state.shopF; e.currentTarget.setAttribute('aria-pressed',state.shopF); render();};
 $('#refresh').onclick=()=>refresh(true);
 
@@ -674,7 +699,7 @@ async function plan(){
     L.polyline(ll,{color:'#0b1220',weight:9,opacity:.55}).addTo(rtLayer); L.polyline(ll,{color:'#22d3ee',weight:5,opacity:.95}).addTo(rtLayer);
     for(const [pt,lab,col] of [[f,'A','#15803d'],[t,'B','#b91c1c']])L.marker(pt,{icon:L.divIcon({className:'',html:`<div class="rpm" style="background:${col}">${lab}</div>`,iconSize:[26,26]}),interactive:false}).addTo(rtLayer);
     rp.classList.add('routed'); rp.classList.remove('editing','half','full'); document.body.classList.add('routed'); document.body.classList.remove('editing'); $('#rpForm').hidden=true;
-    render(); drawTraffic(state.route);
+    saveRecent(); render(); drawTraffic(state.route);
     const mob=innerWidth<700; map.invalidateSize(); map.fitBounds(L.latLngBounds(ll),mob?{paddingTopLeft:[24,96],paddingBottomRight:[24,190]}:{paddingTopLeft:[440,90],paddingBottomRight:[40,40]});
   }catch(e){toast('Could not compute the route – try again');}
   finally{btn.disabled=false; btn.textContent='Plan route';}
@@ -692,6 +717,16 @@ async function shareTrip(){
   const url=tripURL(), title='EV trip '+R.from.split(',')[0]+' → '+R.to.split(',')[0];
   try{ if(navigator.share){await navigator.share({title,text:title+' – fast chargers on the way',url}); return;} }catch(e){ if(e&&e.name==='AbortError')return; }
   try{await navigator.clipboard.writeText(url); toast('Trip link copied');}catch(e){prompt('Copy this link',url);}
+}
+function saveRecent(){
+  const f=rpFrom._ll,t=rpTo._ll; if(!f||!t)return; const fn=rpFrom.value.split(',')[0], tn=rpTo.value.split(',')[0];
+  RECENT=RECENT.filter(r=>!(Math.abs(r.f[0]-f[0])<.01&&Math.abs(r.f[1]-f[1])<.01&&Math.abs(r.t[0]-t[0])<.01&&Math.abs(r.t[1]-t[1])<.01));
+  RECENT.unshift({f:[+f[0].toFixed(4),+f[1].toFixed(4)],t:[+t[0].toFixed(4),+t[1].toFixed(4)],fn,tn}); RECENT=RECENT.slice(0,6);
+  try{localStorage.setItem('fcRecent',JSON.stringify(RECENT));}catch(e){} recentUI();
+}
+function recentUI(){
+  const box=$('#rpRecent'); box.hidden=!RECENT.length; box.innerHTML='';
+  RECENT.forEach(r=>{const b=document.createElement('button'); b.type='button'; b.textContent=r.fn+' → '+r.tn; b.title='Plan this trip again'; b.onclick=()=>{rpFrom.value=r.fn; rpFrom._ll=r.f; rpTo.value=r.tn; rpTo._ll=r.t; plan();}; box.appendChild(b);});
 }
 function loadTripFromHash(){
   if(!location.hash.startsWith('#trip'))return false;
@@ -746,7 +781,7 @@ function routeList(){
   state.malls.sort((a,b)=>a[1]-b[1]);
   for(const s of state.stations){let b=1e9,bn=''; for(const m of state.malls){if(Math.abs(m[1]-s.y)>.012||Math.abs(m[2]-s.x)>.018)continue; const d=mDist(s.y,s.x,m[1],m[2]); if(d<b){b=d;bn=m[0]||'Shopping centre';}} s._md=b; s._mn=bn;}
   state._ids=new Set(); state.stations.forEach(s=>s.p.forEach(p=>state._ids.add(p[0])));
-  render(); refresh(); loadTripFromHash();
+  recentUI(); render(); refresh(); loadTripFromHash();
   // supermarkets (larger file) load in the background
   fetch('shops.json').then(r=>r.json()).then(sh=>{
     sh.sort((a,b)=>a[1]-b[1]); state.shops=sh;
