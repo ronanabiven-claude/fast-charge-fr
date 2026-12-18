@@ -20,14 +20,14 @@
 :root{
   --bg:#0b1220; --panel:rgba(15,23,42,.88); --panel-solid:#111a2e; --line:rgba(148,163,184,.22);
   --text:#f1f5f9; --muted:#a8b3c7; --free:#22c55e; --busy:#f59e0b; --out:#ef4444; --unk:#94a3b8;
-  --ionity:#38bdf8; --electra:#c084fc; --atlante:#f472b6; --accent:#22d3ee;
+  --ionity:#38bdf8; --electra:#c084fc; --atlante:#f472b6; --iecharge:#a3e635; --accent:#22d3ee;
   --shadow:0 8px 30px rgba(0,0,0,.45); --r:16px;
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
 }
 @media (prefers-color-scheme:light){
   :root{--bg:#eef2f7; --panel:rgba(255,255,255,.92); --panel-solid:#fff; --line:rgba(15,23,42,.14);
     --text:#0f172a; --muted:#475569; --free:#15803d; --busy:#b45309; --out:#b91c1c; --unk:#64748b;
-    --ionity:#0369a1; --electra:#7e22ce; --atlante:#be185d; --accent:#0e7490; --shadow:0 8px 28px rgba(15,23,42,.18)}
+    --ionity:#0369a1; --electra:#7e22ce; --atlante:#be185d; --iecharge:#4d7c0f; --accent:#0e7490; --shadow:0 8px 28px rgba(15,23,42,.18)}
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
@@ -214,6 +214,7 @@ body.routed:not(.editing) .sw-wrap{display:none}
     <button class="chip glass" data-op="i" style="--c:var(--ionity)" aria-pressed="true"><span class="dot"></span>IONITY</button>
     <button class="chip glass" data-op="e" style="--c:var(--electra)" aria-pressed="true"><span class="dot"></span>Electra</button>
     <button class="chip glass" data-op="a" style="--c:var(--atlante)" aria-pressed="true"><span class="dot"></span>Atlante</button>
+    <button class="chip glass" data-op="c" style="--c:var(--iecharge)" aria-pressed="true"><span class="dot"></span>IECharge</button>
     <span class="sep"></span>
     <button class="chip glass sw" id="fFree" aria-pressed="false">Free now</button>
     <button class="chip glass sw" id="f150" aria-pressed="false">≥ 150 kW</button>
@@ -265,11 +266,12 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const PRICE={
  i:{r:'≈ €0.51–0.59',n:'IONITY: by card without subscription; subscribers pay about €0.33–0.39. Open data declares €0.69 on some stations.'},
  e:{r:'≈ €0.39–0.64',n:'Electra: varies with demand in the app; by card from about €0.64–0.69. Electra+ lowers it by €0.10–0.20.'},
+ c:{r:'≈ €0.25–0.30',n:'IECharge: low-cost network, often away from main roads; check the operator app.'},
  a:{r:'≈ €0.54',n:'Atlante: set per station in the myAtlante app. Atlante Go subscription about €0.29–0.43.'}};
-const OPN={i:'IONITY',e:'Electra',a:'Atlante'}, OPC={i:'#38bdf8',e:'#c084fc',a:'#f472b6'};
+const OPN={i:'IONITY',e:'Electra',a:'Atlante',c:'IECharge'}, OPC={i:'#38bdf8',e:'#c084fc',a:'#f472b6',c:'#a3e635'}, OPV={i:'var(--ionity)',e:'var(--electra)',a:'var(--atlante)',c:'var(--iecharge)'};
 const CONN={C:'CCS',H:'CHAdeMO','2':'Type 2',E:'Domestic'};
 const $=s=>document.querySelector(s);
-const state={stations:[],live:new Map(),ops:{i:true,e:true,a:true},free:false,p150:false,sel:null,last:null,loading:false,markers:new Map()};
+const state={stations:[],live:new Map(),ops:{i:true,e:true,a:true,c:true},free:false,p150:false,sel:null,last:null,loading:false,markers:new Map()};
 
 // ---------- map
 const dark=matchMedia('(prefers-color-scheme: dark)');
@@ -369,7 +371,7 @@ const PS={f:['free','Free'],b:['busy','In use'],o:['out','Out of order'],u:['unk
 function plugStatus(id){const v=state.live.get(id); const k=v?v.k:'u'; return {c:PS[k][0],t:PS[k][1],ts:v?v.ts:null};}
 function fillSheet(s,keepScroll){
   const t=tally(s); const sc=$('#shBody').scrollTop;
-  const b=$('#shB'); b.textContent=OPN[s.o]; b.style.setProperty('--oc',s.o==='i'?'var(--ionity)':s.o==='e'?'var(--electra)':'var(--atlante)');
+  const b=$('#shB'); b.textContent=OPN[s.o]; b.style.setProperty('--oc',OPV[s.o]);
   $('#shT').textContent=s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n;
   $('#shA').textContent=s.a;
   const maxP=Math.max(...s.p.map(p=>p[1]));
@@ -520,6 +522,29 @@ async function plan(){
   finally{btn.disabled=false; btn.textContent='Plan route';}
 }
 $('#rpGo').onclick=plan;
+function tripURL(){
+  const R=state.route, q=new URLSearchParams(), r3=v=>(+v).toFixed(3);
+  q.set('f',rpFrom._ll.map(r3).join(',')); q.set('t',rpTo._ll.map(r3).join(','));
+  q.set('fn',rpFrom.value==='My location'?'Start':rpFrom.value.split(',')[0]); q.set('tn',rpTo.value.split(',')[0]); q.set('w',$('#rpW').value);
+  for(const k of ['bat','cons','start','res','to','max'])q.set(k,car[k]);
+  return location.origin+location.pathname+'#trip&'+q.toString();
+}
+async function shareTrip(){
+  const R=state.route; if(!R||!rpFrom._ll||!rpTo._ll)return;
+  const url=tripURL(), title='EV trip '+R.from.split(',')[0]+' → '+R.to.split(',')[0];
+  try{ if(navigator.share){await navigator.share({title,text:title+' – fast chargers on the way',url}); return;} }catch(e){ if(e&&e.name==='AbortError')return; }
+  try{await navigator.clipboard.writeText(url); toast('Trip link copied');}catch(e){prompt('Copy this link',url);}
+}
+function loadTripFromHash(){
+  if(!location.hash.startsWith('#trip'))return false;
+  const q=new URLSearchParams(location.hash.slice(6)); const ll=v=>{const a=(v||'').split(',').map(Number); return a.length===2&&a.every(isFinite)&&Math.abs(a[0])<=90&&Math.abs(a[1])<=180?a:null;};
+  const f=ll(q.get('f')), t=ll(q.get('t')); if(!f||!t)return false;
+  rpFrom.value=(q.get('fn')||'Start').slice(0,80); rpFrom._ll=f; rpTo.value=(q.get('tn')||'Destination').slice(0,80); rpTo._ll=t;
+  if(['2','5','10'].includes(q.get('w')))$('#rpW').value=q.get('w');
+  const lim={bat:[10,250],cons:[8,45],start:[5,100],res:[0,40],to:[50,100],max:[30,400]};
+  for(const k in lim){const v=parseFloat(q.get(k)); if(isFinite(v))car[k]=Math.min(lim[k][1],Math.max(lim[k][0],v));}
+  carUI(); openPlanner(); plan(); return true;
+}
 function setRp(st){rp.classList.remove('half','full'); if(st!=='peek')rp.classList.add(st);}
 function cycleRp(){const st=rp.classList.contains('full')?'full':rp.classList.contains('half')?'half':'peek'; setRp(st==='peek'?'half':st==='half'?'full':'peek');}
 rp.addEventListener('click',e=>{if(rp.classList.contains('routed')&&!rp.classList.contains('editing')&&e.target.closest('#rpGrab,#rpSum .grow'))cycleRp();});
@@ -534,9 +559,9 @@ function routeList(){
   const plan=computeStops(R,items); drawStops(R,plan); const stopOf=new Map(plan.stops.map((x,i)=>[x.s.i,{n:i+1,x}]));
   const pl=plan.fail?`<span class="rpl warn">⚠ No fast charger within reach between km ${Math.round(plan.fail[0])} and ${Math.round(plan.fail[1])}</span>`:(plan.stops.length?`<span class="rpl ok">Range ${Math.round(plan.range0)} km · ${plan.stops.length} charging stop${plan.stops.length>1?'s':''} (≈ ${fmtMin(plan.cmin)}) · arrive ${Math.max(0,Math.round(plan.end))}%</span>`:`<span class="rpl ok">Range ${Math.round(plan.range0)} km · no stop needed · arrive ${Math.max(0,Math.round(plan.end))}%</span>`);
   sum.hidden=false;
-  sum.innerHTML=`<div class="grow"><div><b>${Math.round(R.total)} km</b> · ${fmtDur(R.dur)}${plan.stops.length?' + '+fmtMin(plan.cmin)+' charging = <b>'+fmtDur(R.dur+plan.cmin*60)+'</b>':''} · <b>${items.length}</b> stations</div><small style="color:var(--muted)">${esc(R.from.split(',')[0])} → ${esc(R.to.split(',')[0])}</small>${pl}</div><button class="btn ghost" id="rpEdit" type="button">Edit</button><button class="icon-btn" id="rpClose" type="button" aria-label="Close trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+  sum.innerHTML=`<div class="grow"><div><b>${Math.round(R.total)} km</b> · ${fmtDur(R.dur)}${plan.stops.length?' + '+fmtMin(plan.cmin)+' charging = <b>'+fmtDur(R.dur+plan.cmin*60)+'</b>':''} · <b>${items.length}</b> stations</div><small style="color:var(--muted)">${esc(R.from.split(',')[0])} → ${esc(R.to.split(',')[0])}</small>${pl}</div><button class="btn ghost" id="rpEdit" type="button">Edit</button><button class="icon-btn" id="rpShare" type="button" aria-label="Share this trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button><button class="icon-btn" id="rpClose" type="button" aria-label="Close trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
   $('#rpEdit').onclick=()=>{const ed=!rp.classList.contains('editing'); rp.classList.toggle('editing',ed); document.body.classList.toggle('editing',ed); $('#rpForm').hidden=!ed; if(ed)rpFrom.focus();};
-  $('#rpClose').onclick=closePlanner;
+  $('#rpClose').onclick=closePlanner; $('#rpShare').onclick=shareTrip;
   list.innerHTML='';
   for(const s of items){
     const t=s._t||tally(s), c=cls(t), h=R.hit.get(s.i);
@@ -551,7 +576,7 @@ function routeList(){
 (async()=>{
   try{ state.stations=await (await fetch('stations.json')).json(); }catch(e){ toast('Could not load stations'); return; }
   state._ids=new Set(); state.stations.forEach(s=>s.p.forEach(p=>state._ids.add(p[0])));
-  render(); refresh();
+  render(); refresh(); loadTripFromHash();
   setInterval(()=>{if(!document.hidden)refresh()},60000);
   setInterval(updateStatus,15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!state.last||Date.now()-state.last>30000))refresh()});
