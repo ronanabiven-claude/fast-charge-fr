@@ -350,8 +350,8 @@ function mkIcon(s,t,sel){
   return L.divIcon({className:sel?'sel':'',iconSize:[38,38],iconAnchor:[19,38],html:`<div class="pin s-${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}" style="--oc:${OPC[s.o]}"><span>${lab}</span><i></i></div>${state.mallF&&s._md<=MALL_R?'<u class="bag"></u>':''}${state.shopF&&s._sd<=SHOP_R?'<u class="bag cart"></u>':''}${state.dots?dotsHTML(s):''}`});
 }
 
-function visible(s){
-  if(state.route&&!state.route.hit.has(s.i))return false;
+function visible(s,cand){
+  if(state.route){if(!state.route.hit.has(s.i))return false; if(!cand&&state.route.show&&!state.route.show.has(s.i))return false;}
   if(!state.ops[s.o])return false;
   if(state.mallF && !(s._md<=MALL_R))return false;
   if(state.shopF && !(s._sd<=SHOP_R))return false;
@@ -655,8 +655,13 @@ rp.addEventListener('touchend',e=>{if(ty==null)return; const dy=e.changedTouches
 new ResizeObserver(()=>document.documentElement.style.setProperty('--rpH',rp.offsetHeight+'px')).observe(rp);
 function routeList(){
   const R=state.route; const sum=$('#rpSum'), list=$('#rpList'); if(!R){return;}
-  const items=state.stations.filter(s=>visible(s)).sort((a,b)=>R.hit.get(a.i).al-R.hit.get(b.i).al);
-  const plan=computeStops(R,items); drawStops(R,plan); const stopOf=new Map(plan.stops.map((x,i)=>[x.s.i,{n:i+1,x}]));
+  const all=state.stations.filter(s=>visible(s,true)).sort((a,b)=>R.hit.get(a.i).al-R.hit.get(b.i).al);
+  const plan=computeStops(R,all); drawStops(R,plan);
+  // only show stations within ~12 km (along the route) of each stop
+  const anch=plan.stops.length?plan.stops.map(x=>x.al):[R.total]; const show=new Set(plan.stops.map(x=>x.s.i));
+  for(const s of all){const al=R.hit.get(s.i).al; if(anch.some(a=>Math.abs(al-a)<=12))show.add(s.i);}
+  const key=[...show].join(','); const items=all.filter(s=>show.has(s.i));
+  if(R.showKey!==key){R.show=show; R.showKey=key; render(); return;} const stopOf=new Map(plan.stops.map((x,i)=>[x.s.i,{n:i+1,x}]));
   const pl=plan.fail?`<span class="rpl warn">⚠ No fast charger within reach between km ${Math.round(plan.fail[0])} and ${Math.round(plan.fail[1])}</span>`:(plan.stops.length?`<span class="rpl ok">Range ${Math.round(plan.range0)} km · ${plan.stops.length} charging stop${plan.stops.length>1?'s':''} (≈ ${fmtMin(plan.cmin)}) · arrive ${Math.max(0,Math.round(plan.end))}%</span>`:`<span class="rpl ok">Range ${Math.round(plan.range0)} km · no stop needed · arrive ${Math.max(0,Math.round(plan.end))}%</span>`);
   sum.hidden=false;
   sum.innerHTML=`<div class="grow"><div><b>${Math.round(R.total)} km</b> · ${fmtDur(R.dur+(R.trafDelay||0))}${plan.stops.length?' + '+fmtMin(plan.cmin)+' charging = <b>'+fmtDur(R.dur+(R.trafDelay||0)+plan.cmin*60)+'</b>':''} · <b>${items.length}</b> stations</div><small style="color:var(--muted)">${esc(R.from.split(',')[0])} → ${esc(R.to.split(',')[0])}</small>${pl}</div><a class="btn ghost" id="rpGM" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Traffic</a><button class="btn ghost" id="rpEdit" type="button">Edit</button><button class="icon-btn" id="rpShare" type="button" aria-label="Share this trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button><button class="icon-btn" id="rpClose" type="button" aria-label="Close trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
