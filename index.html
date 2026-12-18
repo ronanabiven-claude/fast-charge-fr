@@ -226,6 +226,9 @@ body.routed:not(.editing) .sw-wrap{display:none}
 #rpTraf .lg{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 #rpTraf .lg::before{content:"";width:18px;height:6px;border-radius:3px;background:var(--c)}
 #rpTraf button{margin-left:auto;min-height:36px;padding:0 12px}
+#fShop{}
+.bag.cart{left:auto;right:-9px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d4ed8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='20' r='1.5'/%3E%3Ccircle cx='18' cy='20' r='1.5'/%3E%3Cpath d='M2 3h3l2.5 12h11L21 7H6'/%3E%3C/svg%3E");border-color:#1d4ed8}
+.shopm{width:26px;height:26px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d4ed8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='20' r='1.5'/%3E%3Ccircle cx='18' cy='20' r='1.5'/%3E%3Cpath d='M2 3h3l2.5 12h11L21 7H6'/%3E%3C/svg%3E") center/15px no-repeat;border:3px solid #1d4ed8;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -251,6 +254,7 @@ body.routed:not(.editing) .sw-wrap{display:none}
     <button class="chip glass sw" id="fFree" aria-pressed="false">Free now</button>
     <button class="chip glass sw" id="f150" aria-pressed="false">≥ 150 kW</button>
     <button class="chip glass sw" id="fMall" aria-pressed="false">Near a mall</button>
+    <button class="chip glass sw" id="fShop" aria-pressed="false">Near a supermarket</button>
   </div>
 </div>
 
@@ -268,12 +272,12 @@ body.routed:not(.editing) .sw-wrap{display:none}
       <label>Charge up to (%)<input id="cTo" type="number" inputmode="numeric" min="50" max="100" step="5"></label>
       <label>Max charge rate (kW)<input id="cMax" type="number" inputmode="numeric" min="30" max="400" step="10"></label>
     </div></details>
-    <details id="trf"><summary id="trfSum">Live traffic (TomTom key)</summary><div class="trf-body">
-      <label class="rp-chk" style="margin:0"><input type="checkbox" id="ttOn"> Show live traffic on the route</label>
-      <input id="ttKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your TomTom API key" aria-label="TomTom API key">
-      <span>Free key: <a href="https://developer.tomtom.com/" target="_blank" rel="noopener">developer.tomtom.com</a> (sign up, create an app, copy the key). It is stored only on this device. Traffic shows current speeds, not conditions at your arrival time.</span>
+    <details id="trf"><summary id="trfSum">Live traffic (Google key)</summary><div class="trf-body">
+      <label class="rp-chk" style="margin:0"><input type="checkbox" id="ttOn"> Use Google traffic for the route</label>
+      <input id="ttKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your Google Maps Platform key" aria-label="Google Maps Platform API key">
+      <span>Needs a key from <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Google Cloud</a> with the <b>Routes API</b> enabled (a billing account is required; Google gives a monthly free allowance). Limit the key to this site and to the Routes API. It is stored only on this device. Each route or refresh is one billable request.</span>
     </div></details>
-    <label class="rp-chk"><input type="checkbox" id="rpMall"> Prefer stops near a shopping centre (≤ 500 m)</label>
+    <label class="rp-chk"><input type="checkbox" id="rpMall"> Prefer stops near a shopping centre or supermarket (≤ 500 m)</label>
     <div class="rp-row"><label for="rpW">Stations within</label><select id="rpW"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option></select><button class="btn" id="rpGo" type="button">Plan route</button></div>
   </div>
   <div id="rpSum" hidden></div>
@@ -312,9 +316,9 @@ const PRICE={
 const OPN={i:'IONITY',e:'Electra',a:'Atlante',c:'IECharge'}, OPC={i:'#38bdf8',e:'#c084fc',a:'#f472b6',c:'#a3e635'}, OPV={i:'var(--ionity)',e:'var(--electra)',a:'var(--atlante)',c:'var(--iecharge)'};
 const CONN={C:'CCS',H:'CHAdeMO','2':'Type 2',E:'Domestic'};
 const $=s=>document.querySelector(s);
-const state={stations:[],live:new Map(),ops:{i:true,e:true,a:true,c:true},free:false,p150:false,sel:null,last:null,loading:false,markers:new Map(),dots:false,malls:[],mallF:false,showMalls:false};
+const state={stations:[],live:new Map(),ops:{i:true,e:true,a:true,c:true},free:false,p150:false,sel:null,last:null,loading:false,markers:new Map(),dots:false,malls:[],shops:[],mallF:false,shopF:false,showMalls:false};
 try{state.showMalls=localStorage.getItem('fcMalls')==='1';}catch(e){}
-const MALL_R=500; const mallLayer=L.layerGroup();
+const MALL_R=500, SHOP_R=300; const nearShop=s=>s._md<=MALL_R||s._sd<=MALL_R; const mallLayer=L.layerGroup();
 
 // ---------- map
 function applyTheme(t,save){document.documentElement.dataset.theme=t; const m=document.querySelector('meta[name=theme-color]'); if(m)m.content=t==='light'?'#eef2f7':'#0b1220'; $('#themeBtn').setAttribute('aria-label',t==='light'?'Switch to dark theme':'Switch to light theme'); if(save){try{localStorage.setItem('fcTheme',t);}catch(e){}}}
@@ -347,13 +351,14 @@ function dotsHTML(s){
 }
 function mkIcon(s,t,sel){
   const c=cls(t), lab=t.f?t.f:(t.b?'0':'–');
-  return L.divIcon({className:sel?'sel':'',iconSize:[38,38],iconAnchor:[19,38],html:`<div class="pin s-${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}" style="--oc:${OPC[s.o]}"><span>${lab}</span><i></i></div>${state.mallF&&s._md<=MALL_R?'<u class="bag"></u>':''}${state.dots?dotsHTML(s):''}`});
+  return L.divIcon({className:sel?'sel':'',iconSize:[38,38],iconAnchor:[19,38],html:`<div class="pin s-${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}" style="--oc:${OPC[s.o]}"><span>${lab}</span><i></i></div>${state.mallF&&s._md<=MALL_R?'<u class="bag"></u>':''}${state.shopF&&s._sd<=SHOP_R?'<u class="bag cart"></u>':''}${state.dots?dotsHTML(s):''}`});
 }
 
 function visible(s){
   if(state.route&&!state.route.hit.has(s.i))return false;
   if(!state.ops[s.o])return false;
   if(state.mallF && !(s._md<=MALL_R))return false;
+  if(state.shopF && !(s._sd<=SHOP_R))return false;
   if(state.p150 && !s.p.some(p=>p[1]>=150))return false;
   if(state.free && !tally(s).f)return false;
   return true;
@@ -423,18 +428,24 @@ const sheet=$('#sheet'); sheet.inert=true;
 const PS={f:['free','Free'],b:['busy','In use'],o:['out','Out of order'],u:['unk','Unknown']};
 function plugStatus(id){const v=state.live.get(id); const k=v?v.k:'u'; return {c:PS[k][0],t:PS[k][1],ts:v?v.ts:null};}
 function mDist(lat1,lon1,lat2,lon2){const x=(lon2-lon1)*Math.cos((lat1+lat2)*Math.PI/360), y=lat2-lat1; return Math.hypot(x,y)*111190;}
-function nearMalls(s,maxM,n){const r=[]; for(const m of state.malls){if(Math.abs(m[1]-s.y)>maxM/111000||Math.abs(m[2]-s.x)>maxM/70000)continue; const d=mDist(s.y,s.x,m[1],m[2]); if(d<=maxM)r.push({n:m[0]||'Shopping centre',y:m[1],x:m[2],d});} return r.sort((a,b)=>a.d-b.d).slice(0,n);}
+function lowerBound(arr,lat){let lo=0,hi=arr.length; while(lo<hi){const m=(lo+hi)>>1; if(arr[m][1]<lat)lo=m+1; else hi=m;} return lo;}
+function nearPlaces(arr,s,maxM,n,dflt){const r=[], dl=maxM/111000, dx=maxM/70000; for(let i=lowerBound(arr,s.y-dl);i<arr.length&&arr[i][1]<=s.y+dl;i++){const m=arr[i]; if(Math.abs(m[2]-s.x)>dx)continue; const d=mDist(s.y,s.x,m[1],m[2]); if(d<=maxM)r.push({n:m[0]||dflt,y:m[1],x:m[2],d});} return r.sort((a,b)=>a.d-b.d).slice(0,n);}
+const nearMalls=(s,maxM,n)=>nearPlaces(state.malls,s,maxM,n,'Shopping centre');
+const nearShops=(s,maxM,n)=>nearPlaces(state.shops,s,maxM,n,'Supermarket');
 function fmtM(d){return d<1000?Math.round(d/10)*10+' m':(d/1000).toFixed(1)+' km';}
 function mallBlock(s){
-  if(!state.malls.length)return '';
-  const l=nearMalls(s,3000,3);
-  const rows=l.length?l.map(m=>`<div class="mall-row"><span>${esc(m.n)}</span><b>${fmtM(m.d)}</b></div>`).join(''):'<p class="note" style="margin:0 0 6px">No shopping centre within 3 km.</p>';
-  return `<h3>Shopping centres nearby</h3>${rows}<button class="btn ghost" id="mallTgl" type="button" style="width:100%;margin:8px 0 14px" aria-pressed="${state.showMalls}">${state.showMalls?'Hide shopping centres on map':'Show shopping centres on map'}</button>`;
+  if(!state.malls.length&&!state.shops.length)return '';
+  const row=m=>`<div class="mall-row"><span>${esc(m.n)}</span><b>${fmtM(m.d)}</b></div>`;
+  const lm=nearMalls(s,3000,3), ls=nearShops(s,2000,3);
+  return `<h3>Shopping centres nearby</h3>${lm.length?lm.map(row).join(''):'<p class="note" style="margin:0 0 6px">No shopping centre within 3 km.</p>'}
+    <h3>Closest supermarkets</h3>${ls.length?ls.map(row).join(''):'<p class="note" style="margin:0 0 6px">'+(state.shops.length?'No supermarket within 2 km.':'Loading supermarkets…')+'</p>'}
+    <button class="btn ghost" id="mallTgl" type="button" style="width:100%;margin:8px 0 14px" aria-pressed="${state.showMalls}">${state.showMalls?'Hide shops on map':'Show shopping centres and supermarkets on map'}</button>`;
 }
 function drawMalls(s,fit){
   mallLayer.clearLayers(); if(!state.showMalls||!s)return;
-  const l=nearMalls(s,3000,3); const pts=[[s.y,s.x]];
-  for(const m of l){L.marker([m.y,m.x],{icon:L.divIcon({className:'',html:'<div class="mallm"></div>',iconSize:[30,30]}),title:m.n,zIndexOffset:300,keyboard:false}).bindTooltip(m.n,{permanent:true,direction:'top',offset:[0,-16],className:'mt'}).addTo(mallLayer); pts.push([m.y,m.x]);}
+  const pts=[[s.y,s.x]];
+  for(const m of nearMalls(s,3000,3)){L.marker([m.y,m.x],{icon:L.divIcon({className:'',html:'<div class="mallm"></div>',iconSize:[30,30]}),title:m.n,zIndexOffset:300,keyboard:false}).bindTooltip(m.n,{permanent:true,direction:'top',offset:[0,-16],className:'mt'}).addTo(mallLayer); pts.push([m.y,m.x]);}
+  for(const m of nearShops(s,2000,3)){L.marker([m.y,m.x],{icon:L.divIcon({className:'',html:'<div class="shopm"></div>',iconSize:[26,26]}),title:m.n,zIndexOffset:250,keyboard:false}).bindTooltip(m.n,{permanent:true,direction:'top',offset:[0,-14],className:'mt'}).addTo(mallLayer); pts.push([m.y,m.x]);}
   if(fit&&pts.length>1){const mob=innerWidth<700; map.fitBounds(L.latLngBounds(pts),{maxZoom:16,paddingTopLeft:mob?[30,90]:[440,60],paddingBottomRight:[30,mob?Math.round(innerHeight*.5):40]});}
 }
 function fillSheet(s,keepScroll){
@@ -479,6 +490,7 @@ document.querySelectorAll('.chip[data-op]').forEach(b=>b.onclick=()=>{const k=b.
 $('#fFree').onclick=e=>{state.free=!state.free; e.currentTarget.setAttribute('aria-pressed',state.free); render();};
 $('#f150').onclick=e=>{state.p150=!state.p150; e.currentTarget.setAttribute('aria-pressed',state.p150); render();};
 $('#fMall').onclick=e=>{state.mallF=!state.mallF; e.currentTarget.setAttribute('aria-pressed',state.mallF); render();};
+$('#fShop').onclick=e=>{state.shopF=!state.shopF; e.currentTarget.setAttribute('aria-pressed',state.shopF); render();};
 $('#refresh').onclick=()=>refresh(true);
 
 // ---------- toast
@@ -508,37 +520,36 @@ map.on('zoomend',()=>{const d=map.getZoom()>=16; if(d!==state.dots){state.dots=d
 
 // ---------- trip planner
 const rp=$('#rp'), rpFrom=$('#rpFrom'), rpTo=$('#rpTo'); const rtLayer=L.layerGroup().addTo(map), trafficLayer=L.layerGroup().addTo(map), stopLayer=L.layerGroup().addTo(map);
-// ---- live traffic (TomTom Flow Segment Data; key stays in localStorage)
-const TT={key:'',on:true}; let trafSeq=0;
-try{TT.key=localStorage.getItem('fcTT')||''; TT.on=localStorage.getItem('fcTTon')!=='0';}catch(e){}
-function ttUI(){$('#ttKey').value=TT.key; $('#ttOn').checked=TT.on; $('#trfSum').textContent='Live traffic · '+(TT.key?(TT.on?'on':'off'):'add a TomTom key');}
+// ---- live traffic (Google Routes API, traffic-aware polyline; key stays in localStorage)
+const TT={key:'',on:true};
+try{TT.key=localStorage.getItem('fcG')||''; TT.on=localStorage.getItem('fcGon')!=='0';}catch(e){}
+function ttUI(){$('#ttKey').value=TT.key; $('#ttOn').checked=TT.on; $('#trfSum').textContent='Live traffic · '+(TT.key?(TT.on?'Google on':'off'):'add a Google key');}
 ttUI();
-$('#ttKey').addEventListener('change',()=>{TT.key=$('#ttKey').value.trim(); try{localStorage.setItem('fcTT',TT.key);}catch(e){} ttUI(); if(state.route)loadTraffic(state.route);});
-$('#ttOn').addEventListener('change',()=>{TT.on=$('#ttOn').checked; try{localStorage.setItem('fcTTon',TT.on?'1':'0');}catch(e){} ttUI(); if(state.route)loadTraffic(state.route);});
-function sliceRoute(R,a,b){const pts=[pointAt(R,a)]; for(let i=0;i<R.cum.length;i++){if(R.cum[i]>a&&R.cum[i]<b)pts.push(R.g[i]);} pts.push(pointAt(R,b)); return pts.map(c=>[c[1],c[0]]);}
-const TCOL={g:'#22c55e',o:'#f59e0b',r:'#ef4444',x:'#7f1d1d'};
-async function loadTraffic(R){
-  const my=++trafSeq, box=$('#rpTraf'); trafficLayer.clearLayers(); R.trafDelay=0;
-  if(!TT.on||!TT.key){box.hidden=true; if(state.route===R)routeList(); return;}
-  box.hidden=false; box.innerHTML='<span>Loading traffic…</span>';
-  const n=Math.min(90,Math.max(6,Math.round(R.total/8))), step=R.total/n, res=new Array(n).fill(null); let idx=0, fail=null;
-  async function worker(){while(idx<n&&!fail){const i=idx++, q=pointAt(R,(i+.5)*step);
-    try{const r=await fetch(`https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?key=${encodeURIComponent(TT.key)}&point=${q[1].toFixed(5)},${q[0].toFixed(5)}&unit=KMPH`);
-      if(r.status===401||r.status===403){fail='Invalid TomTom key';return;} if(r.status===429){fail='TomTom daily limit reached';return;} if(!r.ok)continue;
-      res[i]=(await r.json()).flowSegmentData||null;}catch(e){if(i===0&&n>0)fail=fail||null;}}}
-  await Promise.all(Array.from({length:6},worker));
-  if(my!==trafSeq||state.route!==R)return;
-  if(fail){box.innerHTML=`<span style="color:var(--busy)">${esc(fail)}</span>`; return;}
-  let slow=0,heavy=0,delayH=0,got=0;
-  res.forEach((j,i)=>{ if(!j||!j.freeFlowSpeed)return; got++; const cur=Math.max(j.currentSpeed||0,3), ff=j.freeFlowSpeed, ratio=cur/ff;
-    const k=j.roadClosure?'x':ratio>=0.75?'g':ratio>=0.5?'o':'r'; if(k==='o')slow+=step; if(k==='r'||k==='x')heavy+=step; if(ratio<0.97)delayH+=step/cur-step/ff;
-    L.polyline(sliceRoute(R,i*step,(i+1)*step),{color:TCOL[k],weight:6,opacity:.95,lineCap:'butt'}).addTo(trafficLayer);});
-  R.trafDelay=delayH*3600; if(state.route===R)routeList();
-  if(!got){box.innerHTML='<span style="color:var(--busy)">No traffic data on this route</span>'; return;}
-  box.innerHTML=`<span class="lg" style="--c:${TCOL.g}">Fluid</span><span class="lg" style="--c:${TCOL.o}">Slow ${Math.round(slow)} km</span><span class="lg" style="--c:${TCOL.r}">Heavy ${Math.round(heavy)} km</span>${R.trafDelay>=120?`<span>+${fmtMin(R.trafDelay/60)} now</span>`:''}<button class="btn ghost" id="trfRef" type="button">Refresh</button>`;
-  $('#trfRef').onclick=()=>loadTraffic(R);
+$('#ttKey').addEventListener('change',()=>{TT.key=$('#ttKey').value.trim(); try{localStorage.setItem('fcG',TT.key);}catch(e){} ttUI();});
+$('#ttOn').addEventListener('change',()=>{TT.on=$('#ttOn').checked; try{localStorage.setItem('fcGon',TT.on?'1':'0');}catch(e){} ttUI();});
+function decodePoly(str){let i=0,lat=0,lng=0,out=[]; while(i<str.length){let b,sh=0,r=0; do{b=str.charCodeAt(i++)-63; r|=(b&31)<<sh; sh+=5;}while(b>=32); lat+=(r&1)?~(r>>1):(r>>1); sh=0;r=0; do{b=str.charCodeAt(i++)-63; r|=(b&31)<<sh; sh+=5;}while(b>=32); lng+=(r&1)?~(r>>1):(r>>1); out.push([lng/1e5,lat/1e5]);} return out;}
+async function googleRoute(f,t){
+  const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),30000);
+  const r=await fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','X-Goog-Api-Key':TT.key,'X-Goog-FieldMask':'routes.duration,routes.staticDuration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.travelAdvisory.speedReadingIntervals'},
+    body:JSON.stringify({origin:{location:{latLng:{latitude:f[0],longitude:f[1]}}},destination:{location:{latLng:{latitude:t[0],longitude:t[1]}}},travelMode:'DRIVE',routingPreference:'TRAFFIC_AWARE_OPTIMAL',extraComputations:['TRAFFIC_ON_POLYLINE'],units:'METRIC'})}); clearTimeout(to);
+  if(!r.ok){let m=''; try{m=(await r.json()).error.message;}catch(e){} const e=new Error((r.status===403||r.status===400?'Google key rejected – check Routes API is enabled and billing is on':'Google error '+r.status)+(m?' ('+m.slice(0,80)+')':'')); throw e;}
+  const j=(await r.json()).routes?.[0]; if(!j)throw new Error('Google returned no route');
+  const sec=v=>parseFloat(String(v||'0').replace('s',''));
+  return {g:decodePoly(j.polyline.encodedPolyline),dist:j.distanceMeters/1000,dur:sec(j.duration),sdur:sec(j.staticDuration),iv:(j.travelAdvisory&&j.travelAdvisory.speedReadingIntervals)||[]};
 }
-setInterval(()=>{if(state.route&&!document.hidden&&TT.on&&TT.key)loadTraffic(state.route);},300000);
+const TCOL={g:'#22c55e',o:'#f59e0b',r:'#ef4444'};
+function drawTraffic(R){
+  trafficLayer.clearLayers(); const box=$('#rpTraf');
+  if(!R.gIv){box.hidden=!R.trafMsg; box.innerHTML=R.trafMsg?`<span style="color:var(--busy)">${esc(R.trafMsg)}</span>`:''; return;}
+  const ll=i=>[R.g[i][1],R.g[i][0]]; let slow=0,heavy=0;
+  L.polyline(R.g.map(c=>[c[1],c[0]]),{color:TCOL.g,weight:6,opacity:.95,lineCap:'butt'}).addTo(trafficLayer);
+  for(const v of R.gIv){const a=v.startPolylinePointIndex||0, b=Math.min(v.endPolylinePointIndex,R.g.length-1); if(!(b>a))continue; const sp=v.speed; if(sp!=='SLOW'&&sp!=='TRAFFIC_JAM')continue;
+    const km=R.cum[b]-R.cum[a]; if(sp==='SLOW')slow+=km; else heavy+=km;
+    L.polyline(R.g.slice(a,b+1).map(c=>[c[1],c[0]]),{color:sp==='SLOW'?TCOL.o:TCOL.r,weight:6,opacity:1,lineCap:'butt'}).addTo(trafficLayer);}
+  box.hidden=false;
+  box.innerHTML=`<span class="lg" style="--c:${TCOL.g}">Fluid</span><span class="lg" style="--c:${TCOL.o}">Slow ${Math.round(slow)} km</span><span class="lg" style="--c:${TCOL.r}">Heavy ${Math.round(heavy)} km</span>${R.trafDelay>=120?`<span>+${fmtMin(R.trafDelay/60)} now</span>`:''}<button class="btn ghost" id="trfRef" type="button">Refresh</button>`;
+  $('#trfRef').onclick=()=>plan();
+}
 // ---- car / range
 const CAR_DEF={bat:60,cons:20,start:80,res:10,to:80,max:150}; let car={...CAR_DEF};
 try{Object.assign(car,JSON.parse(localStorage.getItem('fcCar')||'{}'));}catch(e){}
@@ -564,7 +575,7 @@ function computeStops(R,items){
     const cand=el.filter(x=>x.al>pos+1&&x.al+x.d<=pos+range);
     if(!cand.length){fail=[pos,pos+range];break;}
     let far=cand[cand.length-1], pool=cand;
-    if($('#rpMall').checked){const mc=cand.filter(x=>x.s._md<=MALL_R); if(mc.length&&mc[mc.length-1].al>=pos+range*0.4)pool=mc;}
+    if($('#rpMall').checked){const mc=cand.filter(x=>nearShop(x.s)); if(mc.length&&mc[mc.length-1].al>=pos+range*0.4)pool=mc;}
     far=pool[pool.length-1]; const good=pool.filter(x=>x.ok); const pick=good.length&&good[good.length-1].al>=pos+range*0.6?good[good.length-1]:far;
     const arr=soc-(pick.al+pick.d-pos+used)/kmPerPct;
     const mp=Math.max(...pick.s.p.map(p=>p[1])); const P=Math.min(car.max,mp*0.9); stops.push({s:pick.s,al:pick.al,arr,to:car.to,min:chargeMin(Math.max(0,arr),car.to,P),P});
@@ -590,7 +601,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.rp-f'))document.que
 $('#rpMe').onclick=()=>{ if(!navigator.geolocation)return toast('Geolocation not available');
   navigator.geolocation.getCurrentPosition(p=>{rpFrom.value='My location'; rpFrom._ll=[p.coords.latitude,p.coords.longitude];},()=>toast('Location permission denied'),{enableHighAccuracy:true,timeout:10000});};
 function openPlanner(){ rp.hidden=false; document.body.classList.add('rpo'); closeSheet(); if(!state.route){$('#rpForm').hidden=false; rpFrom.focus();} }
-function closePlanner(){ state.route=null; trafSeq++; trafficLayer.clearLayers(); $('#rpTraf').hidden=true; stopLayer.clearLayers(); rp.classList.remove('routed','editing','half','full'); document.body.classList.remove('routed','editing'); rtLayer.clearLayers(); rp.hidden=true; document.body.classList.remove('rpo'); $('#rpSum').hidden=true; $('#rpList').innerHTML=''; $('#rpForm').hidden=false; render(); }
+function closePlanner(){ state.route=null; trafficLayer.clearLayers(); $('#rpTraf').hidden=true; stopLayer.clearLayers(); rp.classList.remove('routed','editing','half','full'); document.body.classList.remove('routed','editing'); rtLayer.clearLayers(); rp.hidden=true; document.body.classList.remove('rpo'); $('#rpSum').hidden=true; $('#rpList').innerHTML=''; $('#rpForm').hidden=false; render(); }
 $('#routeBtn').onclick=openPlanner; $('#rpX').onclick=closePlanner;
 function kmD(lat1,lon1,lat2,lon2){const x=(lon2-lon1)*Math.cos((lat1+lat2)*Math.PI/360), y=lat2-lat1; return Math.hypot(x,y)*111.19;}
 function nearest(g,cum,lat,lon,W){
@@ -609,20 +620,25 @@ async function plan(){
   const f=rpFrom._ll,t=rpTo._ll; if(!f||!t)return toast('Pick From and To from the suggestions');
   const btn=$('#rpGo'); btn.disabled=true; btn.textContent='Planning…';
   try{
-    const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),25000);
-    const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${f[1]},${f[0]};${t[1]},${t[0]}?overview=full&geometries=geojson`,{signal:ctl.signal}); clearTimeout(to);
-    const j=await r.json(); if(j.code!=='Ok')throw new Error(j.code||'no route');
-    const rt=j.routes[0], g=rt.geometry.coordinates, cum=[0];
+    let g,total,dur,gIv=null,delay=0,msg='';
+    if(TT.on&&TT.key){ try{const gr=await googleRoute(f,t); g=gr.g; total=gr.dist; dur=gr.sdur||gr.dur; delay=Math.max(0,gr.dur-gr.sdur); gIv=gr.iv;}catch(e){msg=e.message||'Google traffic unavailable'; toast(msg);} }
+    if(!g){
+      const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),25000);
+      const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${f[1]},${f[0]};${t[1]},${t[0]}?overview=full&geometries=geojson`,{signal:ctl.signal}); clearTimeout(to);
+      const j=await r.json(); if(j.code!=='Ok')throw new Error(j.code||'no route');
+      const rt=j.routes[0]; g=rt.geometry.coordinates; total=rt.distance/1000; dur=rt.duration;
+    }
+    const cum=[0];
     for(let i=1;i<g.length;i++)cum.push(cum[i-1]+kmD(g[i-1][1],g[i-1][0],g[i][1],g[i][0]));
     const W=+$('#rpW').value, hit=new Map();
     for(const s of state.stations){const n=nearest(g,cum,s.y,s.x,W); if(n.d<=W)hit.set(s.i,n);}
-    state.route={hit,total:rt.distance/1000,dur:rt.duration,from:rpFrom.value,to:rpTo.value,g,cum};
+    state.route={hit,total,dur,from:rpFrom.value,to:rpTo.value,g,cum,gIv,trafDelay:delay,trafMsg:msg};
     rtLayer.clearLayers(); trafficLayer.clearLayers();
     const ll=g.map(c=>[c[1],c[0]]);
     L.polyline(ll,{color:'#0b1220',weight:9,opacity:.55}).addTo(rtLayer); L.polyline(ll,{color:'#22d3ee',weight:5,opacity:.95}).addTo(rtLayer);
     for(const [pt,lab,col] of [[f,'A','#15803d'],[t,'B','#b91c1c']])L.marker(pt,{icon:L.divIcon({className:'',html:`<div class="rpm" style="background:${col}">${lab}</div>`,iconSize:[26,26]}),interactive:false}).addTo(rtLayer);
     rp.classList.add('routed'); rp.classList.remove('editing','half','full'); document.body.classList.add('routed'); document.body.classList.remove('editing'); $('#rpForm').hidden=true;
-    render(); loadTraffic(state.route);
+    render(); drawTraffic(state.route);
     const mob=innerWidth<700; map.invalidateSize(); map.fitBounds(L.latLngBounds(ll),mob?{paddingTopLeft:[24,96],paddingBottomRight:[24,190]}:{paddingTopLeft:[440,90],paddingBottomRight:[40,40]});
   }catch(e){toast('Could not compute the route – try again');}
   finally{btn.disabled=false; btn.textContent='Plan route';}
@@ -672,7 +688,7 @@ function routeList(){
   for(const s of items){
     const t=s._t||tally(s), c=cls(t), h=R.hit.get(s.i);
     const b=document.createElement('button'); b.type='button'; b.className='rp-item'+(stopOf.has(s.i)?' isstop':''); const so=stopOf.get(s.i);
-    b.innerHTML=`<span class="km">km ${Math.round(h.al)}</span><span class="nm"><span class="op" style="--oc:${OPC[s.o]}"></span>${esc(s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n)}<small>${OPN[s.o]} · ${Math.max(...s.p.map(p=>p[1]))} kW · ${s.$!=null?'€'+s.$.toFixed(2):PRICE[s.o].r}/kWh · ${h.d<0.5?'on route':'+'+h.d.toFixed(1)+' km detour'}${s._md<=MALL_R?` · Mall: ${esc(s._mn)} ${fmtM(s._md)}`:''}${so?`<br><span class="stopb">Stop ${so.n} · arrive ${Math.max(0,Math.round(so.x.arr))}% → ${so.x.to}% · ≈ ${fmtMin(so.x.min)} at ${Math.round(so.x.P)} kW</span>`:''}</small></span><span class="fr ${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}">${t.f}/${t.n}<small>free</small></span>`;
+    b.innerHTML=`<span class="km">km ${Math.round(h.al)}</span><span class="nm"><span class="op" style="--oc:${OPC[s.o]}"></span>${esc(s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n)}<small>${OPN[s.o]} · ${Math.max(...s.p.map(p=>p[1]))} kW · ${s.$!=null?'€'+s.$.toFixed(2):PRICE[s.o].r}/kWh · ${h.d<0.5?'on route':'+'+h.d.toFixed(1)+' km detour'}${s._md<=MALL_R?` · Mall: ${esc(s._mn)} ${fmtM(s._md)}`:''}${s._sd<=MALL_R?` · Supermarket: ${esc(s._sn)} ${fmtM(s._sd)}`:''}${so?`<br><span class="stopb">Stop ${so.n} · arrive ${Math.max(0,Math.round(so.x.arr))}% → ${so.x.to}% · ≈ ${fmtMin(so.x.min)} at ${Math.round(so.x.P)} kW</span>`:''}</small></span><span class="fr ${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}">${t.f}/${t.n}<small>free</small></span>`;
     b.onclick=()=>{setRp('peek'); openSheet(s);}; list.appendChild(b);
   }
   if(!items.length)list.innerHTML='<p class="note" style="padding:8px 4px">No station matches on this route with the current filters.</p>';
@@ -682,9 +698,16 @@ function routeList(){
 (async()=>{
   try{ state.stations=await (await fetch('stations.json')).json(); }catch(e){ toast('Could not load stations'); return; }
   try{state.malls=await (await fetch('malls.json')).json();}catch(e){state.malls=[];}
+  state.malls.sort((a,b)=>a[1]-b[1]);
   for(const s of state.stations){let b=1e9,bn=''; for(const m of state.malls){if(Math.abs(m[1]-s.y)>.012||Math.abs(m[2]-s.x)>.018)continue; const d=mDist(s.y,s.x,m[1],m[2]); if(d<b){b=d;bn=m[0]||'Shopping centre';}} s._md=b; s._mn=bn;}
   state._ids=new Set(); state.stations.forEach(s=>s.p.forEach(p=>state._ids.add(p[0])));
   render(); refresh(); loadTripFromHash();
+  // supermarkets (larger file) load in the background
+  fetch('shops.json').then(r=>r.json()).then(sh=>{
+    sh.sort((a,b)=>a[1]-b[1]); state.shops=sh;
+    for(const s of state.stations){const l=nearShops(s,600,1); s._sd=l.length?l[0].d:1e9; s._sn=l.length?l[0].n:'';}
+    if(state.shopF||state.route)render(); if(state.sel){const st=state.stations.find(x=>x.i===state.sel); if(st)fillSheet(st,true);}
+  }).catch(()=>{});
   setInterval(()=>{if(!document.hidden)refresh()},60000);
   setInterval(updateStatus,15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!state.last||Date.now()-state.last>30000))refresh()});
