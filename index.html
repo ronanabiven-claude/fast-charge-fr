@@ -240,6 +240,10 @@ body.routed:not(.editing) .sw-wrap{display:none}
 'use strict';
 const LIVE='https://proxy.transport.data.gouv.fr/resource/consolidation-nationale-irve-dynamique';
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PRICE={
+ i:{r:'≈ €0.51–0.59',n:'IONITY: by card without subscription; subscribers pay about €0.33–0.39. Open data declares €0.69 on some stations.'},
+ e:{r:'≈ €0.39–0.64',n:'Electra: varies with demand in the app; by card from about €0.64–0.69. Electra+ lowers it by €0.10–0.20.'},
+ a:{r:'≈ €0.54',n:'Atlante: set per station in the myAtlante app. Atlante Go subscription about €0.29–0.43.'}};
 const OPN={i:'IONITY',e:'Electra',a:'Atlante'}, OPC={i:'#38bdf8',e:'#c084fc',a:'#f472b6'};
 const CONN={C:'CCS',H:'CHAdeMO','2':'Type 2',E:'Domestic'};
 const $=s=>document.querySelector(s);
@@ -347,7 +351,8 @@ function fillSheet(s,keepScroll){
   $('#shT').textContent=s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n;
   $('#shA').textContent=s.a;
   const maxP=Math.max(...s.p.map(p=>p[1]));
-  const price=s.$!=null?`<div class="price">€${s.$.toFixed(2)}<span style="font:500 13px Inter;color:var(--muted)"> /kWh</span></div>`:`<div style="font-weight:600">Not published</div>`;
+  const pi=PRICE[s.o]; const unit='<span style="font:500 13px Inter;color:var(--muted)"> /kWh</span>';
+  const price=s.$!=null?`<div class="price">€${s.$.toFixed(2)}${unit}</div><small style="color:var(--muted)">declared in open data</small>`:`<div class="price">${pi.r}${unit}</div><small style="color:var(--muted)">indicative · check app</small>`;
   const rows=[...s.p].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(p=>{
     const q=plugStatus(p[0]); const cn=[...p[2]].map(c=>CONN[c]).filter(Boolean).join(' / ')||'—';
     return `<div class="plug"><span class="pw">${p[1]} kW</span><span class="cn">${cn}</span><span class="st ${q.c}">${q.t}</span><span class="age" title="Last update">${ago(q.ts)}</span></div>`;
@@ -357,7 +362,7 @@ function fillSheet(s,keepScroll){
     <div class="meta"><div class="m"><small>Price</small>${price}</div><div class="m"><small>Max power</small><b>${maxP} kW</b></div><div class="m"><small>Hours</small><b>${esc(s.h||'—')}</b></div>${t.u?`<div class="m"><small>Status unknown</small><b>${t.u} plugs</b></div>`:''}</div>
     <a class="go" href="https://www.google.com/maps/dir/?api=1&destination=${s.y},${s.x}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 21 3l-8 18-2-8z"/></svg>Navigate</a>
     <h3>${s.p.length} plugs · last update</h3>${rows}
-    <p class="note">Status comes from the national open-data feed; each operator pushes updates at its own pace, so check the age on the right. ${s.$==null?'Price is not in the open data for this operator; check the operator app.':'Price is the ad-hoc tariff declared in open data.'}</p>`;
+    <p class="note">Status comes from the national open-data feed; each operator pushes updates at its own pace, so check the age on the right. ${s.$==null?'Price: this operator does not publish tariffs in the open data, so the figure is indicative (press reports, mid-2026). ':'Price is the ad-hoc tariff declared in open data. '}${pi.n}</p>`;
   if(keepScroll)$('#shBody').scrollTop=sc;
 }
 function openSheet(s){
@@ -476,7 +481,7 @@ function routeList(){
   for(const s of items){
     const t=s._t||tally(s), c=cls(t), h=R.hit.get(s.i);
     const b=document.createElement('button'); b.type='button'; b.className='rp-item';
-    b.innerHTML=`<span class="km">km ${Math.round(h.al)}</span><span class="nm"><span class="op" style="--oc:${OPC[s.o]}"></span>${esc(s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n)}<small>${OPN[s.o]} · ${Math.max(...s.p.map(p=>p[1]))} kW · ${h.d<0.5?'on route':'+'+h.d.toFixed(1)+' km detour'}</small></span><span class="fr ${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}">${t.f}/${t.n}<small>free</small></span>`;
+    b.innerHTML=`<span class="km">km ${Math.round(h.al)}</span><span class="nm"><span class="op" style="--oc:${OPC[s.o]}"></span>${esc(s.n.replace(/^(Atlante|Electra|IONITY GmbH)\s*[-–|]?\s*/i,'')||s.n)}<small>${OPN[s.o]} · ${Math.max(...s.p.map(p=>p[1]))} kW · ${s.$!=null?'€'+s.$.toFixed(2):PRICE[s.o].r}/kWh · ${h.d<0.5?'on route':'+'+h.d.toFixed(1)+' km detour'}</small></span><span class="fr ${c==='free'?'free':c==='busy'?'busy':c==='out'?'out':'unk'}">${t.f}/${t.n}<small>free</small></span>`;
     b.onclick=()=>{setRp('peek'); openSheet(s);}; list.appendChild(b);
   }
   if(!items.length)list.innerHTML='<p class="note" style="padding:8px 4px">No station matches on this route with the current filters.</p>';
