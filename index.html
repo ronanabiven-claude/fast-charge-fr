@@ -234,13 +234,13 @@ body.routed:not(.editing) .sw-wrap{display:none}
 #rpTraf .lg::before{content:"";width:18px;height:6px;border-radius:3px;background:var(--c)}
 #rpTraf button{margin-left:auto;min-height:36px;padding:0 12px}
 #fShop{}
-#netPanel{position:fixed;z-index:700;width:min(300px,calc(100vw - 16px));max-height:min(72dvh,540px);overflow-y:auto;border-radius:16px;padding:8px}
-#netPanel[hidden]{display:none}
+#netPanel,#plugPanel{position:fixed;z-index:700;width:min(300px,calc(100vw - 16px));max-height:min(72dvh,540px);overflow-y:auto;border-radius:16px;padding:8px}
+#netPanel[hidden],#plugPanel[hidden]{display:none}
 #netPanel .net-h{display:flex;gap:8px;padding:2px 2px 8px}
 #netPanel .net-h button{flex:1;height:38px;border-radius:19px;border:1px solid rgba(148,163,184,.35);background:rgba(148,163,184,.12);color:inherit;font:600 13px Inter,sans-serif;cursor:pointer}
-#netPanel label{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border-radius:10px;font:500 14px Inter,sans-serif;cursor:pointer}
-#netPanel label:hover{background:rgba(148,163,184,.14)}
-#netPanel input{width:20px;height:20px;accent-color:var(--c);flex:none}
+#netPanel label,#plugPanel label{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border-radius:10px;font:500 14px Inter,sans-serif;cursor:pointer}
+#netPanel label:hover,#plugPanel label:hover{background:rgba(148,163,184,.14)}
+#netPanel input,#plugPanel input{width:20px;height:20px;accent-color:var(--c);flex:none}
 #netPanel .nd{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
 #netPanel small{margin-left:auto;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:12px}
 .rp-recent{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 6px;padding:2px 0}
@@ -277,20 +277,18 @@ body.routed:not(.editing) .sw-wrap{display:none}
   </div>
   <div class="chips" role="group" aria-label="Filters">
     <button class="chip glass sw" id="netBtn" aria-haspopup="true" aria-expanded="false" aria-controls="netPanel">Networks <span id="netCnt">10/10</span> ▾</button>
-    <span class="sep"></span>
-    <button class="chip glass sw" data-plug="C" aria-pressed="false">CCS</button>
-    <button class="chip glass sw" data-plug="2" aria-pressed="false">Type 2</button>
-    <button class="chip glass sw" data-plug="H" aria-pressed="false">CHAdeMO</button>
+    <button class="chip glass sw" id="plugBtn" aria-haspopup="true" aria-expanded="false" aria-controls="plugPanel">Plug: <span id="plugCnt">Any</span> ▾</button>
     <span class="sep"></span>
     <button class="chip glass sw" id="fFav" aria-pressed="false">★ Favourites</button>
     <button class="chip glass sw" id="fFree" aria-pressed="false">Free now</button>
-    <button class="chip glass sw" id="f150" aria-pressed="false">≥ 150 kW</button>
     <button class="chip glass sw" id="fMall" aria-pressed="false">Near a mall</button>
     <button class="chip glass sw" id="fShop" aria-pressed="false">Near a supermarket</button>
   </div>
 </div>
 
 <div id="netPanel" class="glass" role="group" aria-label="Networks" hidden></div>
+
+<div id="plugPanel" class="glass" role="radiogroup" aria-label="Plug type" hidden></div>
 
 <section id="rp" class="glass" hidden aria-label="Trip planner">
   <div class="rp-grab" id="rpGrab" role="button" tabindex="0" aria-label="Show or hide the station list"></div>
@@ -563,27 +561,37 @@ let sy=null; sheet.addEventListener('touchstart',e=>{if($('#shBody').scrollTop<=
 sheet.addEventListener('touchend',e=>{if(sy!=null&&e.changedTouches[0].clientY-sy>80)closeSheet();sy=null});
 
 // ---------- filters
-document.querySelectorAll('.chip[data-plug]').forEach(b=>b.onclick=()=>{const k=b.dataset.plug; state.plug=state.plug===k?null:k; document.querySelectorAll('.chip[data-plug]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.plug===state.plug)); render();});
+const plugPanel=$('#plugPanel'), plugBtn=$('#plugBtn'); const PLUGS=[['','Any plug'],['C','CCS'],['2','Type 2'],['H','CHAdeMO']];
+function plugUI(){$('#plugCnt').textContent=(PLUGS.find(x=>x[0]===(state.plug||''))||PLUGS[0])[1].replace('Any plug','Any'); plugBtn.setAttribute('aria-pressed',!!state.plug);}
+function plugToggle(open){
+  if(open===undefined)open=plugPanel.hidden;
+  if(open){netToggle(false); plugPanel.innerHTML=PLUGS.map(([k,n])=>`<label style="--c:var(--accent)"><input type="radio" name="plugt" value="${k}" ${(state.plug||'')===k?'checked':''}>${n}</label>`).join('');
+    plugPanel.querySelectorAll('input').forEach(i=>i.onchange=()=>{state.plug=i.value||null; plugUI(); render(); plugToggle(false);});
+    plugPanel.hidden=false; const r=plugBtn.getBoundingClientRect(); const w=Math.min(300,innerWidth-16); plugPanel.style.top=(r.bottom+6)+'px'; plugPanel.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';}
+  else plugPanel.hidden=true;
+  plugBtn.setAttribute('aria-expanded',open);
+}
+plugBtn.onclick=e=>{e.stopPropagation(); plugToggle();}; plugUI();
 const netPanel=$('#netPanel'), netBtn=$('#netBtn');
-function netUI(){const on=Object.values(state.ops).filter(Boolean).length, all=Object.keys(state.ops).length; $('#netCnt').textContent=on+'/'+all; netBtn.setAttribute('aria-pressed',on<all);}
+function netUI(){const on=Object.values(state.ops).filter(Boolean).length, all=Object.keys(state.ops).length; $('#netCnt').textContent=on+'/'+all+(state.p150?' · ≥150 kW':''); netBtn.setAttribute('aria-pressed',on<all||state.p150);}
 function netBuild(){
   const cnt={}; state.stations.forEach(x=>cnt[x.o]=(cnt[x.o]||0)+1);
-  netPanel.innerHTML='<div class="net-h"><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></div>'+Object.keys(OPN).map(k=>`<label style="--c:${OPV[k]}"><input type="checkbox" data-k="${k}" ${state.ops[k]?'checked':''}><span class="nd"></span>${OPN[k]}<small>${cnt[k]||0}</small></label>`).join('');
-  netPanel.querySelectorAll('input').forEach(i=>i.onchange=()=>{state.ops[i.dataset.k]=i.checked; netUI(); render();});
-  netPanel.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{const v=b.dataset.all==='1'; for(const k in state.ops)state.ops[k]=v; netPanel.querySelectorAll('input').forEach(i=>i.checked=v); netUI(); render();});
+  netPanel.innerHTML=`<label style="--c:var(--accent)"><input type="checkbox" id="np150" ${state.p150?'checked':''}>Fast only: ≥ 150 kW</label><hr style="border:0;border-top:1px solid rgba(148,163,184,.25);margin:4px 0 8px"><div class="net-h"><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></div>`+Object.keys(OPN).map(k=>`<label style="--c:${OPV[k]}"><input type="checkbox" data-k="${k}" ${state.ops[k]?'checked':''}><span class="nd"></span>${OPN[k]}<small>${cnt[k]||0}</small></label>`).join('');
+  $('#np150').onchange=e=>{state.p150=e.target.checked; netUI(); render();};
+  netPanel.querySelectorAll('input[data-k]').forEach(i=>i.onchange=()=>{state.ops[i.dataset.k]=i.checked; netUI(); render();});
+  netPanel.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{const v=b.dataset.all==='1'; for(const k in state.ops)state.ops[k]=v; netPanel.querySelectorAll('input[data-k]').forEach(i=>i.checked=v); netUI(); render();});
 }
 function netToggle(open){
   if(open===undefined)open=netPanel.hidden;
-  if(open){netBuild(); netPanel.hidden=false; const r=netBtn.getBoundingClientRect(); const w=Math.min(300,innerWidth-16); netPanel.style.top=(r.bottom+6)+'px'; netPanel.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';}
+  if(open){plugToggle(false); netBuild(); netPanel.hidden=false; const r=netBtn.getBoundingClientRect(); const w=Math.min(300,innerWidth-16); netPanel.style.top=(r.bottom+6)+'px'; netPanel.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';}
   else netPanel.hidden=true;
   netBtn.setAttribute('aria-expanded',open);
 }
 netBtn.onclick=e=>{e.stopPropagation(); netToggle();};
-document.addEventListener('click',e=>{if(!netPanel.hidden&&!e.target.closest('#netPanel'))netToggle(false);});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!netPanel.hidden){netToggle(false); netBtn.focus();}});
+document.addEventListener('click',e=>{if(!netPanel.hidden&&!e.target.closest('#netPanel'))netToggle(false); if(!plugPanel.hidden&&!e.target.closest('#plugPanel'))plugToggle(false);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!netPanel.hidden){netToggle(false); netBtn.focus();} if(!plugPanel.hidden){plugToggle(false); plugBtn.focus();}}});
 netUI();
 $('#fFree').onclick=e=>{state.free=!state.free; e.currentTarget.setAttribute('aria-pressed',state.free); render();};
-$('#f150').onclick=e=>{state.p150=!state.p150; e.currentTarget.setAttribute('aria-pressed',state.p150); render();};
 $('#fMall').onclick=e=>{state.mallF=!state.mallF; e.currentTarget.setAttribute('aria-pressed',state.mallF); render();};
 $('#fFav').onclick=e=>{state.favF=!state.favF; e.currentTarget.setAttribute('aria-pressed',state.favF); render(); if(state.favF&&!FAV.size)toast('No favourites yet – open a station and tap the star');};
 $('#shFav').onclick=()=>{const id=state.sel; if(!id)return; FAV.has(id)?FAV.delete(id):FAV.add(id); saveFav(); favUI(); if(state.favF)render();};
