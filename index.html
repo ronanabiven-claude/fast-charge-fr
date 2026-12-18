@@ -213,6 +213,19 @@ body.routed:not(.editing) .sw-wrap{display:none}
 .mall-row b{font:600 13px 'JetBrains Mono',monospace;white-space:nowrap}
 .rp-chk{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;font-size:14px;color:var(--text)}
 .rp-chk input{width:22px;height:22px;accent-color:var(--accent)}
+#trf{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:0 12px}
+#trf summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14px;font-weight:600;list-style:none}
+#trf summary::-webkit-details-marker{display:none}
+#trf summary::after{content:"▾";margin-left:auto;color:var(--muted)}
+#trf[open] summary::after{content:"▴"}
+.trf-body{padding:0 0 12px;display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--muted)}
+.trf-body input[type=password],.trf-body input[type=text]{height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(148,163,184,.1);color:var(--text);font:500 14px 'JetBrains Mono',monospace;padding:0 10px;width:100%}
+.trf-body a{color:var(--accent);font-weight:600}
+#rpTraf{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:4px 4px 6px;font-size:13px}
+#rpTraf[hidden]{display:none}
+#rpTraf .lg{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#rpTraf .lg::before{content:"";width:18px;height:6px;border-radius:3px;background:var(--c)}
+#rpTraf button{margin-left:auto;min-height:36px;padding:0 12px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -255,10 +268,16 @@ body.routed:not(.editing) .sw-wrap{display:none}
       <label>Charge up to (%)<input id="cTo" type="number" inputmode="numeric" min="50" max="100" step="5"></label>
       <label>Max charge rate (kW)<input id="cMax" type="number" inputmode="numeric" min="30" max="400" step="10"></label>
     </div></details>
+    <details id="trf"><summary id="trfSum">Live traffic (TomTom key)</summary><div class="trf-body">
+      <label class="rp-chk" style="margin:0"><input type="checkbox" id="ttOn"> Show live traffic on the route</label>
+      <input id="ttKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your TomTom API key" aria-label="TomTom API key">
+      <span>Free key: <a href="https://developer.tomtom.com/" target="_blank" rel="noopener">developer.tomtom.com</a> (sign up, create an app, copy the key). It is stored only on this device. Traffic shows current speeds, not conditions at your arrival time.</span>
+    </div></details>
     <label class="rp-chk"><input type="checkbox" id="rpMall"> Prefer stops near a shopping centre (≤ 500 m)</label>
     <div class="rp-row"><label for="rpW">Stations within</label><select id="rpW"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option></select><button class="btn" id="rpGo" type="button">Plan route</button></div>
   </div>
   <div id="rpSum" hidden></div>
+  <div id="rpTraf" hidden></div>
   <div id="rpList"></div>
 </section>
 <div id="status" class="glass load" aria-live="off"><span class="pulse"></span><span id="stxt">Loading live data…</span></div>
@@ -488,7 +507,38 @@ document.addEventListener('click',e=>{if(!e.target.closest('.sw-wrap'))sg.style.
 map.on('zoomend',()=>{const d=map.getZoom()>=16; if(d!==state.dots){state.dots=d; render();}});
 
 // ---------- trip planner
-const rp=$('#rp'), rpFrom=$('#rpFrom'), rpTo=$('#rpTo'); const rtLayer=L.layerGroup().addTo(map), stopLayer=L.layerGroup().addTo(map);
+const rp=$('#rp'), rpFrom=$('#rpFrom'), rpTo=$('#rpTo'); const rtLayer=L.layerGroup().addTo(map), trafficLayer=L.layerGroup().addTo(map), stopLayer=L.layerGroup().addTo(map);
+// ---- live traffic (TomTom Flow Segment Data; key stays in localStorage)
+const TT={key:'',on:true}; let trafSeq=0;
+try{TT.key=localStorage.getItem('fcTT')||''; TT.on=localStorage.getItem('fcTTon')!=='0';}catch(e){}
+function ttUI(){$('#ttKey').value=TT.key; $('#ttOn').checked=TT.on; $('#trfSum').textContent='Live traffic · '+(TT.key?(TT.on?'on':'off'):'add a TomTom key');}
+ttUI();
+$('#ttKey').addEventListener('change',()=>{TT.key=$('#ttKey').value.trim(); try{localStorage.setItem('fcTT',TT.key);}catch(e){} ttUI(); if(state.route)loadTraffic(state.route);});
+$('#ttOn').addEventListener('change',()=>{TT.on=$('#ttOn').checked; try{localStorage.setItem('fcTTon',TT.on?'1':'0');}catch(e){} ttUI(); if(state.route)loadTraffic(state.route);});
+function sliceRoute(R,a,b){const pts=[pointAt(R,a)]; for(let i=0;i<R.cum.length;i++){if(R.cum[i]>a&&R.cum[i]<b)pts.push(R.g[i]);} pts.push(pointAt(R,b)); return pts.map(c=>[c[1],c[0]]);}
+const TCOL={g:'#22c55e',o:'#f59e0b',r:'#ef4444',x:'#7f1d1d'};
+async function loadTraffic(R){
+  const my=++trafSeq, box=$('#rpTraf'); trafficLayer.clearLayers(); R.trafDelay=0;
+  if(!TT.on||!TT.key){box.hidden=true; if(state.route===R)routeList(); return;}
+  box.hidden=false; box.innerHTML='<span>Loading traffic…</span>';
+  const n=Math.min(90,Math.max(6,Math.round(R.total/8))), step=R.total/n, res=new Array(n).fill(null); let idx=0, fail=null;
+  async function worker(){while(idx<n&&!fail){const i=idx++, q=pointAt(R,(i+.5)*step);
+    try{const r=await fetch(`https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?key=${encodeURIComponent(TT.key)}&point=${q[1].toFixed(5)},${q[0].toFixed(5)}&unit=KMPH`);
+      if(r.status===401||r.status===403){fail='Invalid TomTom key';return;} if(r.status===429){fail='TomTom daily limit reached';return;} if(!r.ok)continue;
+      res[i]=(await r.json()).flowSegmentData||null;}catch(e){if(i===0&&n>0)fail=fail||null;}}}
+  await Promise.all(Array.from({length:6},worker));
+  if(my!==trafSeq||state.route!==R)return;
+  if(fail){box.innerHTML=`<span style="color:var(--busy)">${esc(fail)}</span>`; return;}
+  let slow=0,heavy=0,delayH=0,got=0;
+  res.forEach((j,i)=>{ if(!j||!j.freeFlowSpeed)return; got++; const cur=Math.max(j.currentSpeed||0,3), ff=j.freeFlowSpeed, ratio=cur/ff;
+    const k=j.roadClosure?'x':ratio>=0.75?'g':ratio>=0.5?'o':'r'; if(k==='o')slow+=step; if(k==='r'||k==='x')heavy+=step; if(ratio<0.97)delayH+=step/cur-step/ff;
+    L.polyline(sliceRoute(R,i*step,(i+1)*step),{color:TCOL[k],weight:6,opacity:.95,lineCap:'butt'}).addTo(trafficLayer);});
+  R.trafDelay=delayH*3600; if(state.route===R)routeList();
+  if(!got){box.innerHTML='<span style="color:var(--busy)">No traffic data on this route</span>'; return;}
+  box.innerHTML=`<span class="lg" style="--c:${TCOL.g}">Fluid</span><span class="lg" style="--c:${TCOL.o}">Slow ${Math.round(slow)} km</span><span class="lg" style="--c:${TCOL.r}">Heavy ${Math.round(heavy)} km</span>${R.trafDelay>=120?`<span>+${fmtMin(R.trafDelay/60)} now</span>`:''}<button class="btn ghost" id="trfRef" type="button">Refresh</button>`;
+  $('#trfRef').onclick=()=>loadTraffic(R);
+}
+setInterval(()=>{if(state.route&&!document.hidden&&TT.on&&TT.key)loadTraffic(state.route);},300000);
 // ---- car / range
 const CAR_DEF={bat:60,cons:20,start:80,res:10,to:80,max:150}; let car={...CAR_DEF};
 try{Object.assign(car,JSON.parse(localStorage.getItem('fcCar')||'{}'));}catch(e){}
@@ -540,7 +590,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.rp-f'))document.que
 $('#rpMe').onclick=()=>{ if(!navigator.geolocation)return toast('Geolocation not available');
   navigator.geolocation.getCurrentPosition(p=>{rpFrom.value='My location'; rpFrom._ll=[p.coords.latitude,p.coords.longitude];},()=>toast('Location permission denied'),{enableHighAccuracy:true,timeout:10000});};
 function openPlanner(){ rp.hidden=false; document.body.classList.add('rpo'); closeSheet(); if(!state.route){$('#rpForm').hidden=false; rpFrom.focus();} }
-function closePlanner(){ state.route=null; stopLayer.clearLayers(); rp.classList.remove('routed','editing','half','full'); document.body.classList.remove('routed','editing'); rtLayer.clearLayers(); rp.hidden=true; document.body.classList.remove('rpo'); $('#rpSum').hidden=true; $('#rpList').innerHTML=''; $('#rpForm').hidden=false; render(); }
+function closePlanner(){ state.route=null; trafSeq++; trafficLayer.clearLayers(); $('#rpTraf').hidden=true; stopLayer.clearLayers(); rp.classList.remove('routed','editing','half','full'); document.body.classList.remove('routed','editing'); rtLayer.clearLayers(); rp.hidden=true; document.body.classList.remove('rpo'); $('#rpSum').hidden=true; $('#rpList').innerHTML=''; $('#rpForm').hidden=false; render(); }
 $('#routeBtn').onclick=openPlanner; $('#rpX').onclick=closePlanner;
 function kmD(lat1,lon1,lat2,lon2){const x=(lon2-lon1)*Math.cos((lat1+lat2)*Math.PI/360), y=lat2-lat1; return Math.hypot(x,y)*111.19;}
 function nearest(g,cum,lat,lon,W){
@@ -567,12 +617,12 @@ async function plan(){
     const W=+$('#rpW').value, hit=new Map();
     for(const s of state.stations){const n=nearest(g,cum,s.y,s.x,W); if(n.d<=W)hit.set(s.i,n);}
     state.route={hit,total:rt.distance/1000,dur:rt.duration,from:rpFrom.value,to:rpTo.value,g,cum};
-    rtLayer.clearLayers();
+    rtLayer.clearLayers(); trafficLayer.clearLayers();
     const ll=g.map(c=>[c[1],c[0]]);
     L.polyline(ll,{color:'#0b1220',weight:9,opacity:.55}).addTo(rtLayer); L.polyline(ll,{color:'#22d3ee',weight:5,opacity:.95}).addTo(rtLayer);
     for(const [pt,lab,col] of [[f,'A','#15803d'],[t,'B','#b91c1c']])L.marker(pt,{icon:L.divIcon({className:'',html:`<div class="rpm" style="background:${col}">${lab}</div>`,iconSize:[26,26]}),interactive:false}).addTo(rtLayer);
     rp.classList.add('routed'); rp.classList.remove('editing','half','full'); document.body.classList.add('routed'); document.body.classList.remove('editing'); $('#rpForm').hidden=true;
-    render();
+    render(); loadTraffic(state.route);
     const mob=innerWidth<700; map.invalidateSize(); map.fitBounds(L.latLngBounds(ll),mob?{paddingTopLeft:[24,96],paddingBottomRight:[24,190]}:{paddingTopLeft:[440,90],paddingBottomRight:[40,40]});
   }catch(e){toast('Could not compute the route – try again');}
   finally{btn.disabled=false; btn.textContent='Plan route';}
@@ -615,7 +665,7 @@ function routeList(){
   const plan=computeStops(R,items); drawStops(R,plan); const stopOf=new Map(plan.stops.map((x,i)=>[x.s.i,{n:i+1,x}]));
   const pl=plan.fail?`<span class="rpl warn">⚠ No fast charger within reach between km ${Math.round(plan.fail[0])} and ${Math.round(plan.fail[1])}</span>`:(plan.stops.length?`<span class="rpl ok">Range ${Math.round(plan.range0)} km · ${plan.stops.length} charging stop${plan.stops.length>1?'s':''} (≈ ${fmtMin(plan.cmin)}) · arrive ${Math.max(0,Math.round(plan.end))}%</span>`:`<span class="rpl ok">Range ${Math.round(plan.range0)} km · no stop needed · arrive ${Math.max(0,Math.round(plan.end))}%</span>`);
   sum.hidden=false;
-  sum.innerHTML=`<div class="grow"><div><b>${Math.round(R.total)} km</b> · ${fmtDur(R.dur)}${plan.stops.length?' + '+fmtMin(plan.cmin)+' charging = <b>'+fmtDur(R.dur+plan.cmin*60)+'</b>':''} · <b>${items.length}</b> stations</div><small style="color:var(--muted)">${esc(R.from.split(',')[0])} → ${esc(R.to.split(',')[0])}</small>${pl}</div><button class="btn ghost" id="rpEdit" type="button">Edit</button><button class="icon-btn" id="rpShare" type="button" aria-label="Share this trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button><button class="icon-btn" id="rpClose" type="button" aria-label="Close trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+  sum.innerHTML=`<div class="grow"><div><b>${Math.round(R.total)} km</b> · ${fmtDur(R.dur+(R.trafDelay||0))}${plan.stops.length?' + '+fmtMin(plan.cmin)+' charging = <b>'+fmtDur(R.dur+(R.trafDelay||0)+plan.cmin*60)+'</b>':''} · <b>${items.length}</b> stations</div><small style="color:var(--muted)">${esc(R.from.split(',')[0])} → ${esc(R.to.split(',')[0])}</small>${pl}</div><button class="btn ghost" id="rpEdit" type="button">Edit</button><button class="icon-btn" id="rpShare" type="button" aria-label="Share this trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button><button class="icon-btn" id="rpClose" type="button" aria-label="Close trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
   $('#rpEdit').onclick=()=>{const ed=!rp.classList.contains('editing'); rp.classList.toggle('editing',ed); document.body.classList.toggle('editing',ed); $('#rpForm').hidden=!ed; if(ed)rpFrom.focus();};
   $('#rpClose').onclick=closePlanner; $('#rpShare').onclick=shareTrip;
   list.innerHTML='';
