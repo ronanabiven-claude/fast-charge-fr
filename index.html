@@ -234,6 +234,15 @@ body.routed:not(.editing) .sw-wrap{display:none}
 #rpTraf .lg::before{content:"";width:18px;height:6px;border-radius:3px;background:var(--c)}
 #rpTraf button{margin-left:auto;min-height:36px;padding:0 12px}
 #fShop{}
+#netPanel{position:fixed;z-index:700;width:min(300px,calc(100vw - 16px));max-height:min(72dvh,540px);overflow-y:auto;border-radius:16px;padding:8px}
+#netPanel[hidden]{display:none}
+#netPanel .net-h{display:flex;gap:8px;padding:2px 2px 8px}
+#netPanel .net-h button{flex:1;height:38px;border-radius:19px;border:1px solid rgba(148,163,184,.35);background:rgba(148,163,184,.12);color:inherit;font:600 13px Inter,sans-serif;cursor:pointer}
+#netPanel label{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border-radius:10px;font:500 14px Inter,sans-serif;cursor:pointer}
+#netPanel label:hover{background:rgba(148,163,184,.14)}
+#netPanel input{width:20px;height:20px;accent-color:var(--c);flex:none}
+#netPanel .nd{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+#netPanel small{margin-left:auto;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:12px}
 .rp-recent{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 6px;padding:2px 0}
 .rp-recent::-webkit-scrollbar{display:none}
 .rp-recent[hidden]{display:none}
@@ -267,16 +276,7 @@ body.routed:not(.editing) .sw-wrap{display:none}
     <div id="sugg" class="glass" role="listbox"></div>
   </div>
   <div class="chips" role="group" aria-label="Filters">
-    <button class="chip glass" data-op="i" style="--c:var(--ionity)" aria-pressed="true"><span class="dot"></span>IONITY</button>
-    <button class="chip glass" data-op="e" style="--c:var(--electra)" aria-pressed="true"><span class="dot"></span>Electra</button>
-    <button class="chip glass" data-op="a" style="--c:var(--atlante)" aria-pressed="true"><span class="dot"></span>Atlante</button>
-    <button class="chip glass" data-op="c" style="--c:var(--iecharge)" aria-pressed="true"><span class="dot"></span>IECharge</button>
-    <button class="chip glass" data-op="t" style="--c:#ef4444" aria-pressed="true"><span class="dot"></span>Tesla</button>
-    <button class="chip glass" data-op="r" style="--c:#fb923c" aria-pressed="true"><span class="dot"></span>TotalEnergies</button>
-    <button class="chip glass" data-op="f" style="--c:#eab308" aria-pressed="true"><span class="dot"></span>Fastned</button>
-    <button class="chip glass" data-op="g" style="--c:#14b8a6" aria-pressed="true"><span class="dot"></span>Allego</button>
-    <button class="chip glass" data-op="w" style="--c:#3b82f6" aria-pressed="true"><span class="dot"></span>Powerdot</button>
-    <button class="chip glass" data-op="l" style="--c:#ca8a04" aria-pressed="true"><span class="dot"></span>Lidl</button>
+    <button class="chip glass sw" id="netBtn" aria-haspopup="true" aria-expanded="false" aria-controls="netPanel">Networks <span id="netCnt">10/10</span> ▾</button>
     <span class="sep"></span>
     <button class="chip glass sw" data-plug="C" aria-pressed="false">CCS</button>
     <button class="chip glass sw" data-plug="2" aria-pressed="false">Type 2</button>
@@ -289,6 +289,8 @@ body.routed:not(.editing) .sw-wrap{display:none}
     <button class="chip glass sw" id="fShop" aria-pressed="false">Near a supermarket</button>
   </div>
 </div>
+
+<div id="netPanel" class="glass" role="group" aria-label="Networks" hidden></div>
 
 <section id="rp" class="glass" hidden aria-label="Trip planner">
   <div class="rp-grab" id="rpGrab" role="button" tabindex="0" aria-label="Show or hide the station list"></div>
@@ -562,7 +564,24 @@ sheet.addEventListener('touchend',e=>{if(sy!=null&&e.changedTouches[0].clientY-s
 
 // ---------- filters
 document.querySelectorAll('.chip[data-plug]').forEach(b=>b.onclick=()=>{const k=b.dataset.plug; state.plug=state.plug===k?null:k; document.querySelectorAll('.chip[data-plug]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.plug===state.plug)); render();});
-document.querySelectorAll('.chip[data-op]').forEach(b=>b.onclick=()=>{const k=b.dataset.op; state.ops[k]=!state.ops[k]; b.setAttribute('aria-pressed',state.ops[k]); render();});
+const netPanel=$('#netPanel'), netBtn=$('#netBtn');
+function netUI(){const on=Object.values(state.ops).filter(Boolean).length, all=Object.keys(state.ops).length; $('#netCnt').textContent=on+'/'+all; netBtn.setAttribute('aria-pressed',on<all);}
+function netBuild(){
+  const cnt={}; state.stations.forEach(x=>cnt[x.o]=(cnt[x.o]||0)+1);
+  netPanel.innerHTML='<div class="net-h"><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></div>'+Object.keys(OPN).map(k=>`<label style="--c:${OPV[k]}"><input type="checkbox" data-k="${k}" ${state.ops[k]?'checked':''}><span class="nd"></span>${OPN[k]}<small>${cnt[k]||0}</small></label>`).join('');
+  netPanel.querySelectorAll('input').forEach(i=>i.onchange=()=>{state.ops[i.dataset.k]=i.checked; netUI(); render();});
+  netPanel.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{const v=b.dataset.all==='1'; for(const k in state.ops)state.ops[k]=v; netPanel.querySelectorAll('input').forEach(i=>i.checked=v); netUI(); render();});
+}
+function netToggle(open){
+  if(open===undefined)open=netPanel.hidden;
+  if(open){netBuild(); netPanel.hidden=false; const r=netBtn.getBoundingClientRect(); const w=Math.min(300,innerWidth-16); netPanel.style.top=(r.bottom+6)+'px'; netPanel.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';}
+  else netPanel.hidden=true;
+  netBtn.setAttribute('aria-expanded',open);
+}
+netBtn.onclick=e=>{e.stopPropagation(); netToggle();};
+document.addEventListener('click',e=>{if(!netPanel.hidden&&!e.target.closest('#netPanel'))netToggle(false);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!netPanel.hidden){netToggle(false); netBtn.focus();}});
+netUI();
 $('#fFree').onclick=e=>{state.free=!state.free; e.currentTarget.setAttribute('aria-pressed',state.free); render();};
 $('#f150').onclick=e=>{state.p150=!state.p150; e.currentTarget.setAttribute('aria-pressed',state.p150); render();};
 $('#fMall').onclick=e=>{state.mallF=!state.mallF; e.currentTarget.setAttribute('aria-pressed',state.mallF); render();};
